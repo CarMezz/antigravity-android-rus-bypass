@@ -8,13 +8,19 @@ if (window.__agUiI18n && window.__agUiI18n.__installed) {
 }
 
 var STORAGE_KEY = 'agy_ui_lang';
-var SUPPORTED_MODES = { auto: 1, en: 1, es: 1, ar: 1 };
+var SUPPORTED_MODES = { auto: 1, en: 1, es: 1, ar: 1, 'zh-cn': 1, 'zh-tw': 1 };
 
 function normalizeLangCode(raw) {
   if (!raw) return 'en';
-  var s = String(raw).trim().toLowerCase();
+  var s = String(raw).trim().toLowerCase().replace(/_/g, '-');
   if (s.indexOf('ar') === 0) return 'ar';
   if (s.indexOf('es') === 0) return 'es';
+  if (s.indexOf('zh') === 0) {
+    if (s.indexOf('hant') !== -1 || s.indexOf('-tw') !== -1 || s.indexOf('-hk') !== -1 || s.indexOf('-mo') !== -1) {
+      return 'zh-tw';
+    }
+    return 'zh-cn';
+  }
   return 'en';
 }
 
@@ -34,8 +40,10 @@ var BOOT_SYSTEM_LANG = (function() {
 function detectSystemLang() {
   try {
     if (window.Android && typeof window.Android.getResolvedAppLanguage === 'function') {
-      var nat = window.Android.getResolvedAppLanguage();
-      if (nat === 'ar' || nat === 'es' || nat === 'en') return nat;
+      var nat = normalizeLangCode(window.Android.getResolvedAppLanguage());
+      if (nat === 'ar' || nat === 'es' || nat === 'zh-cn' || nat === 'zh-tw' || nat === 'en') {
+        return nat;
+      }
     }
   } catch (_) {}
   if (BOOT_SYSTEM_LANG) return BOOT_SYSTEM_LANG;
@@ -47,21 +55,28 @@ function detectSystemLang() {
   }
 }
 
+function normalizePersistedMode(raw) {
+  if (!raw) return '';
+  var m = String(raw).trim().toLowerCase().replace(/_/g, '-');
+  if (SUPPORTED_MODES[m]) return m;
+  if (m.indexOf('zh') === 0) return normalizeLangCode(m);
+  return '';
+}
+
 function readPersistedMode() {
   try {
     if (window.Android && typeof window.Android.getAppLanguage === 'function') {
-      var m = String(window.Android.getAppLanguage() || '').trim().toLowerCase();
-      if (SUPPORTED_MODES[m]) return m;
+      var m = normalizePersistedMode(window.Android.getAppLanguage());
+      if (m) return m;
     }
   } catch (_) {}
   try {
-    if (typeof window.__AG_LANG__ === 'string' && SUPPORTED_MODES[window.__AG_LANG__]) {
-      return window.__AG_LANG__;
-    }
+    var wm = normalizePersistedMode(window.__AG_LANG__);
+    if (wm) return wm;
   } catch (_) {}
   try {
-    var ls = String(localStorage.getItem(STORAGE_KEY) || '').trim().toLowerCase();
-    if (SUPPORTED_MODES[ls]) return ls;
+    var ls = normalizePersistedMode(localStorage.getItem(STORAGE_KEY));
+    if (ls) return ls;
   } catch (_) {}
   return 'auto';
 }

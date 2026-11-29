@@ -2,11 +2,13 @@ package com.agy.i18n;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.os.Build;
 
 import java.util.Locale;
 
 /**
- * Persists and resolves the user's UI language preference ("auto", "en", "es", "ar")
+ * Persists and resolves the user's UI language preference
+ * ("auto", "en", "es", "ar", "zh-cn", "zh-tw")
  * across both the Web UI and native Android overlays/notifications.
  */
 public final class AppLanguageManager {
@@ -21,9 +23,16 @@ public final class AppLanguageManager {
         if (mode == null) {
             return "auto";
         }
-        String m = mode.trim().toLowerCase(Locale.US);
-        if ("en".equals(m) || "es".equals(m) || "ar".equals(m) || "auto".equals(m)) {
+        String m = mode.trim().toLowerCase(Locale.US).replace('_', '-');
+        if ("en".equals(m) || "es".equals(m) || "ar".equals(m)
+                || "zh-cn".equals(m) || "zh-tw".equals(m) || "auto".equals(m)) {
             return m;
+        }
+        if ("zh-hk".equals(m) || "zh-mo".equals(m) || m.contains("hant")) {
+            return "zh-tw";
+        }
+        if (m.startsWith("zh")) {
+            return "zh-cn";
         }
         return "auto";
     }
@@ -64,7 +73,8 @@ public final class AppLanguageManager {
             return mode;
         }
         try {
-            String sys = Locale.getDefault().getLanguage();
+            Locale loc = Locale.getDefault();
+            String sys = loc.getLanguage();
             if (sys != null) {
                 String lower = sys.trim().toLowerCase(Locale.US);
                 if (lower.startsWith("ar")) {
@@ -72,6 +82,24 @@ public final class AppLanguageManager {
                 }
                 if (lower.startsWith("es")) {
                     return "es";
+                }
+                if (lower.startsWith("zh")) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                        String script = loc.getScript();
+                        if (script != null && "hant".equalsIgnoreCase(script.trim())) {
+                            return "zh-tw";
+                        }
+                        if (script != null && "hans".equalsIgnoreCase(script.trim())) {
+                            return "zh-cn";
+                        }
+                    }
+                    String country = loc.getCountry();
+                    if ("TW".equalsIgnoreCase(country)
+                            || "HK".equalsIgnoreCase(country)
+                            || "MO".equalsIgnoreCase(country)) {
+                        return "zh-tw";
+                    }
+                    return "zh-cn";
                 }
             }
         } catch (Throwable ignored) {
@@ -84,12 +112,22 @@ public final class AppLanguageManager {
     }
 
     public static String tr(Context context, String en, String es, String ar) {
+        return tr(context, en, es, ar, en, en);
+    }
+
+    public static String tr(Context context, String en, String es, String ar, String zhCn, String zhTw) {
         String lang = resolveLanguage(context);
         if ("ar".equals(lang)) {
             return ar;
         }
         if ("es".equals(lang)) {
             return es;
+        }
+        if ("zh-tw".equals(lang)) {
+            return zhTw != null ? zhTw : en;
+        }
+        if ("zh-cn".equals(lang)) {
+            return zhCn != null ? zhCn : en;
         }
         return en;
     }

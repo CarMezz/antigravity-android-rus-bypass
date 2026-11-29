@@ -480,25 +480,50 @@ public final class BackupManager {
                         return;
                     }
                     StringBuilder msg = new StringBuilder();
-                    msg.append("Created: ").append(validated.createdAt);
+                    msg.append(com.agy.i18n.AppLanguageManager.tr(
+                            targetAct, "Created: ", "Creado: ", "تاريخ الإنشاء: ", "创建时间：", "建立時間："))
+                            .append(validated.createdAt);
                     if (!validated.appVersion.isEmpty()) {
                         msg.append(" (v").append(validated.appVersion).append(")");
                     }
-                    msg.append("\nContents: ").append(validated.describeScopes());
-                    msg.append("\nFiles: ").append(validated.entryCount)
+                    msg.append("\n").append(com.agy.i18n.AppLanguageManager.tr(
+                            targetAct, "Contents: ", "Contenido: ", "المحتويات: ", "包含内容：", "包含內容："))
+                            .append(validated.describeScopes(targetAct));
+                    msg.append("\n").append(com.agy.i18n.AppLanguageManager.tr(
+                            targetAct, "Files: ", "Archivos: ", "الملفات: ", "文件数：", "檔案數："))
+                            .append(validated.entryCount)
                             .append(" (").append(formatBytes(validated.uncompressedBytes)).append(")");
-                    msg.append("\n\nThe local engine will pause for a few seconds to safely update SQLite databases and reload. Your current Google sign-in and private keys will remain intact.");
+                    msg.append("\n\n").append(com.agy.i18n.AppLanguageManager.tr(
+                            targetAct,
+                            "The local engine will pause for a few seconds to safely update SQLite databases and reload. Your current Google sign-in and private keys will remain intact.",
+                            "El motor local se pausará unos segundos para actualizar de forma segura las bases de datos SQLite y recargar. Tu sesión actual de Google y tus claves privadas permanecerán intactas.",
+                            "سيتوقف المحرك المحلي مؤقتًا لبضع ثوانٍ لتحديث قواعد بيانات SQLite بأمان وإعادة التحميل. سيبقى تسجيل دخولك الحالي إلى Google ومفاتيحك الخاصة سليمة.",
+                            "本地引擎将暂停数秒以安全更新 SQLite 数据库并重新加载。您当前的 Google 登录状态与私钥将保持完好。",
+                            "本機引擎將暫停數秒以安全更新 SQLite 資料庫並重新載入。您目前的 Google 登入狀態與私鑰將保持完好。"));
 
                     new AlertDialog.Builder(targetAct)
-                            .setTitle("Restore Antigravity Backup?")
+                            .setTitle(com.agy.i18n.AppLanguageManager.tr(
+                                    targetAct,
+                                    "Restore Antigravity Backup?",
+                                    "¿Restaurar copia de seguridad de Antigravity?",
+                                    "هل تريد استعادة النسخة الاحتياطية لـ Antigravity؟",
+                                    "恢复 Antigravity 备份？",
+                                    "還原 Antigravity 備份？"))
                             .setMessage(msg.toString())
-                            .setNegativeButton("Cancel", (d, w) -> {
+                            .setNegativeButton(com.agy.i18n.AppLanguageManager.tr(
+                                    targetAct, "Cancel", "Cancelar", "إلغاء", "取消", "取消"), (d, w) -> {
                                 updateState(STATE_IDLE, "", 0);
                             })
                             .setOnCancelListener(d -> {
                                 updateState(STATE_IDLE, "", 0);
                             })
-                            .setPositiveButton("Restore & Reload", (d, w) -> {
+                            .setPositiveButton(com.agy.i18n.AppLanguageManager.tr(
+                                    targetAct,
+                                    "Restore & Reload",
+                                    "Restaurar y recargar",
+                                    "استعادة وإعادة تحميل",
+                                    "恢复并重新加载",
+                                    "還原並重新載入"), (d, w) -> {
                                 MainActivity liveAct = MainActivity.activeActivity != null
                                         ? MainActivity.activeActivity : targetAct;
                                 executeValidatedRestore(liveAct, uri, validated);
@@ -1047,12 +1072,41 @@ public final class BackupManager {
         boolean hasProjects = false;
         Set<String> execPaths = new HashSet<>();
 
-        String describeScopes() {
+        String describeScopes(Context ctx) {
             List<String> parts = new ArrayList<>();
-            if (hasConversations) parts.add("Conversations & Artifacts");
-            if (hasSkillsPlugins) parts.add("Skills & Plugins");
-            if (hasProjects) parts.add("Projects & Settings");
-            return parts.isEmpty() ? "User data" : String.join(", ", parts);
+            if (hasConversations) {
+                parts.add(com.agy.i18n.AppLanguageManager.tr(
+                        ctx,
+                        "Conversations & Artifacts",
+                        "Conversaciones y artefactos",
+                        "المحادثات والمخرجات",
+                        "对话与产物",
+                        "對話與產物"));
+            }
+            if (hasSkillsPlugins) {
+                parts.add(com.agy.i18n.AppLanguageManager.tr(
+                        ctx,
+                        "Skills & Plugins",
+                        "Habilidades y complementos",
+                        "المهارات والإضافات",
+                        "技能与插件",
+                        "技能與外掛"));
+            }
+            if (hasProjects) {
+                parts.add(com.agy.i18n.AppLanguageManager.tr(
+                        ctx,
+                        "Projects & Settings",
+                        "Proyectos y ajustes",
+                        "المشاريع والإعدادات",
+                        "项目与设置",
+                        "專案與設定"));
+            }
+            if (parts.isEmpty()) {
+                return com.agy.i18n.AppLanguageManager.tr(
+                        ctx, "User data", "Datos de usuario", "بيانات المستخدم", "用户数据", "使用者資料");
+            }
+            String sep = com.agy.i18n.AppLanguageManager.tr(ctx, ", ", ", ", "، ", "、", "、");
+            return String.join(sep, parts);
         }
     }
 

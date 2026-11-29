@@ -84,7 +84,9 @@ public final class SplashController {
                     context,
                     "Restarting Antigravity",
                     "Reiniciando Antigravity",
-                    "جارٍ إعادة تشغيل Antigravity");
+                    "جارٍ إعادة تشغيل Antigravity",
+                    "正在重启 Antigravity",
+                    "正在重新啟動 Antigravity");
             SplashOverlayHtml.show(view, title, message,
                     foreground(), background(), false);
         }
@@ -103,7 +105,9 @@ public final class SplashController {
                 context,
                 "Antigravity failed to start",
                 "Antigravity no pudo iniciar",
-                "تعذّر بدء تشغيل Antigravity");
+                "تعذّر بدء تشغيل Antigravity",
+                "Antigravity 启动失败",
+                "Antigravity 啟動失敗");
         SplashOverlayHtml.show(view, title, message,
                 foreground(), background(), retryListener != null);
     }

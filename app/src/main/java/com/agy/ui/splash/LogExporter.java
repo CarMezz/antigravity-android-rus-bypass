@@ -42,8 +42,8 @@ public final class LogExporter {
         StringBuilder sb = new StringBuilder();
         sb.append("=== Antigravity Diagnostics ===\n");
         sb.append("Timestamp: ").append(new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(new Date())).append("\n");
-        String verName = "2.36.0";
-        long verCode = 44;
+        String verName = "2.36.1";
+        long verCode = 45;
         if (context != null) {
             try {
                 android.content.pm.PackageInfo pi = context.getPackageManager().getPackageInfo(context.getPackageName(), 0);
@@ -104,10 +104,22 @@ public final class LogExporter {
             if (cm != null) {
                 ClipData clip = ClipData.newPlainText("Antigravity Logs", report);
                 cm.setPrimaryClip(clip);
-                Toast.makeText(context, "Logs copied to clipboard", Toast.LENGTH_SHORT).show();
+                Toast.makeText(context, com.agy.i18n.AppLanguageManager.tr(
+                        context,
+                        "Logs copied to clipboard",
+                        "Registros copiados al portapapeles",
+                        "تم نسخ السجلات إلى الحافظة",
+                        "日志已复制到剪贴板",
+                        "日誌已複製到剪貼簿"), Toast.LENGTH_SHORT).show();
             }
         } catch (Exception e) {
-            Toast.makeText(context, "Failed to copy logs: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+            Toast.makeText(context, com.agy.i18n.AppLanguageManager.tr(
+                    context,
+                    "Failed to copy logs: ",
+                    "Error al copiar registros: ",
+                    "فشل نسخ السجلات: ",
+                    "复制日志失败：",
+                    "複製日誌失敗：") + e.getMessage(), Toast.LENGTH_SHORT).show();
         }
     }
 

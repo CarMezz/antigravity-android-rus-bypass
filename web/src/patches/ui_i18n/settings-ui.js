@@ -22,6 +22,18 @@ var LANG_UI_TEXT = {
     rowTitle: 'لغة التطبيق',
     rowDesc: 'اختر لغة العرض للقوائم والإعدادات ومربعات الحوار.',
     autoLabel: 'تلقائي (النظام)'
+  },
+  'zh-cn': {
+    sectionTitle: '语言',
+    rowTitle: '应用语言',
+    rowDesc: '选择菜单、设置和对话框的界面显示语言。',
+    autoLabel: '自动（跟随系统）'
+  },
+  'zh-tw': {
+    sectionTitle: '語言',
+    rowTitle: '應用程式語言',
+    rowDesc: '選擇選單、設定與對話方塊的介面顯示語言。',
+    autoLabel: '自動（跟隨系統）'
   }
 };
 
@@ -51,7 +63,7 @@ function setLanguageMode(nextMode) {
   applyLangDocumentStyles();
   ensureObserverInstalled();
 
-  if (typeof document !== 'undefined' && document.body && (prevResolved !== nextResolved || nextResolved !== 'en')) {
+  if (typeof document !== 'undefined' && document.body) {
     translateSubtree(document.body);
   }
 
@@ -131,13 +143,15 @@ function renderSettingsLanguageSection() {
     sel.setAttribute('data-testid', 'agy-settings-lang-select');
     sel.setAttribute('data-no-i18n', '1');
     sel.className = 'px-3 py-1.5 rounded-lg text-xs font-medium bg-secondary text-secondary-foreground border border-border cursor-pointer outline-none';
-    sel.style.cssText = 'min-width:152px;';
+    sel.style.cssText = 'min-width:156px;';
 
     var opts = [
       { value: 'auto', id: 'agy-settings-lang-opt-auto', text: copy.autoLabel },
       { value: 'en', id: 'agy-settings-lang-opt-en', text: 'English' },
       { value: 'es', id: 'agy-settings-lang-opt-es', text: 'Español' },
-      { value: 'ar', id: 'agy-settings-lang-opt-ar', text: 'العربية' }
+      { value: 'ar', id: 'agy-settings-lang-opt-ar', text: 'العربية' },
+      { value: 'zh-cn', id: 'agy-settings-lang-opt-zh-cn', text: '简体中文' },
+      { value: 'zh-tw', id: 'agy-settings-lang-opt-zh-tw', text: '繁體中文' }
     ];
     for (var i = 0; i < opts.length; i++) {
       var opt = document.createElement('option');
@@ -198,9 +212,7 @@ function bootUiI18n() {
     return;
   }
   ensureObserverInstalled();
-  if (currentLang !== 'en') {
-    translateSubtree(document.body);
-  }
+  translateSubtree(document.body);
   renderSettingsLanguageSection();
 
   if (typeof MutationObserver !== 'undefined') {

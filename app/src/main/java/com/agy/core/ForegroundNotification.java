@@ -17,11 +17,15 @@ public final class ForegroundNotification {
     }
 
     public static void start(Service service) {
+        String chName = com.agy.i18n.AppLanguageManager.tr(
+                service, "Core", "Núcleo", "النواة", "核心引擎", "核心引擎");
+        String runningTxt = com.agy.i18n.AppLanguageManager.tr(
+                service, "Core running", "Núcleo en ejecución", "النواة قيد التشغيل", "核心引擎运行中", "核心引擎運作中");
         NotificationManager manager =
                 (NotificationManager) service.getSystemService(Service.NOTIFICATION_SERVICE);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && manager != null) {
             NotificationChannel channel = new NotificationChannel(
-                    CHANNEL_ID, "Core", NotificationManager.IMPORTANCE_LOW);
+                    CHANNEL_ID, chName, NotificationManager.IMPORTANCE_LOW);
             manager.createNotificationChannel(channel);
         }
         Notification.Builder builder = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
@@ -29,7 +33,7 @@ public final class ForegroundNotification {
                 : new Notification.Builder(service);
         Notification notification = builder
                 .setContentTitle("Antigravity")
-                .setContentText("Core running")
+                .setContentText(runningTxt)
                 .setSmallIcon(service.getResources().getIdentifier("ic_notification", "drawable", service.getPackageName()) != 0
                         ? service.getResources().getIdentifier("ic_notification", "drawable", service.getPackageName())
                         : android.R.drawable.stat_notify_sync)
