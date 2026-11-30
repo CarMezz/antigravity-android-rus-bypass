@@ -7,6 +7,7 @@ import android.util.Log;
 
 import com.agy.runtime.RuntimeManager;
 import com.agy.shell.ShizukuBridge;
+import com.agy.usb.UsbOtgBridgeServer;
 
 /**
  * Foreground host for the patched core (language_server). Holds a wake lock,
@@ -21,6 +22,7 @@ public final class CoreServerService extends Service {
     private WakeLockHolder wakeLock;
     private OpenUrlWatcher openUrlWatcher;
     private CoreProcessSupervisor supervisor;
+    private UsbOtgBridgeServer usbOtgBridge;
 
     @Override
     public void onCreate() {
@@ -46,6 +48,9 @@ public final class CoreServerService extends Service {
         openUrlWatcher = new OpenUrlWatcher(this);
         openUrlWatcher.start();
 
+        usbOtgBridge = new UsbOtgBridgeServer(this);
+        usbOtgBridge.start();
+
         supervisor = new CoreProcessSupervisor(this, runtime, openUrlWatcher);
         supervisor.start();
 
@@ -57,6 +62,9 @@ public final class CoreServerService extends Service {
         // Intentional stop: the watchdog must not treat the exit as a crash.
         if (supervisor != null) {
             supervisor.stop();
+        }
+        if (usbOtgBridge != null) {
+            usbOtgBridge.stop();
         }
         if (openUrlWatcher != null) {
             openUrlWatcher.stop();
