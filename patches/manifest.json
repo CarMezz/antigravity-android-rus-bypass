@@ -4,7 +4,7 @@
     "name": "language_server",
     "arch": "aarch64",
     "go": "go1.28-20261102-RC01",
-    "expected_size": 222450352
+    "expected_size": 223040224
   },
   "policy": {
     "fail_closed": true,
@@ -70,7 +70,7 @@
       "file": "resolv",
       "module": "groups/resolv/module.py",
       "description": "Length-preserving resolver path rewrite: /etc/resolv.conf -> etc//resolv.conf.",
-      "precondition": "exactly 2 clean 16-byte occurrences; hits adjacent to / . \\ are longer paths and are rejected.",
+      "precondition": "exactly 1 clean 16-byte occurrence; hits adjacent to / . \\ are longer paths and are rejected.",
       "expected_counts": {
         "clean": 1
       },
@@ -78,7 +78,7 @@
         "target": "/etc/resolv.conf (16 bytes)",
         "replacement": "etc//resolv.conf (16 bytes)"
       },
-      "verify": "clean target count==0 and replacement count==2"
+      "verify": "clean target count==0 and replacement count==1"
     },
     {
       "id": "sigill",
@@ -87,15 +87,15 @@
       "file": "sigill",
       "module": "groups/sigill/module.py",
       "description": "Preserve LD_PRELOAD SIGILL handler by skipping Go rt_sigaction for SIGILL (4).",
-      "precondition": "exactly 2 raw sites in binary (main Go binary + embedded helper Go ELF).",
+      "precondition": "exactly 1 raw site in the primary Go binary.",
       "expected_counts": {
-        "raw": 2
+        "raw": 1
       },
       "signatures": {
         "target": "e0 07 40 f9 e1 0b 40 f9 e2 0f 40 f9 e3 13 40 f9 c8 10 80 d2 01 00 00 d4 e0 2b 00 b9 c0 03 5f d6",
         "replacement": "e0 87 40 a9 e2 8f 41 a9 1f 10 00 f1 c8 10 80 d2 40 00 00 54 01 00 00 d4 ff 2b 00 b9 c0 03 5f d6"
       },
-      "verify": "raw count==0 and replacement count==2"
+      "verify": "raw count==0 and replacement count==1"
     },
     {
       "id": "failfast",

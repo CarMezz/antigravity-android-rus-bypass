@@ -52,6 +52,9 @@ This document provides a comprehensive technical breakdown of the 5 architectura
    - Executes the engine via `CoreLauncher` as a Foreground Service (`CoreServerService`) with an ongoing notification and `WakeLock`.
    - Reads merged process stdout/stderr into `files/logs/core.log`.
    - Probes the loopback HTTPS port (`CoreReadyProbe`). On crashes, it triggers an exponential backoff restart policy (2s, 5s, 10s); after 60s of sustained uptime, the failure counter resets.
+5. **Loopback USB-C OTG Bridge (`UsbOtgBridgeServer`):**
+   - Started alongside `CoreServerService`, listening strictly on loopback (`127.0.0.1:45159` with Bearer token auth and TCP tunnels `45160..45198`).
+   - Bridges Android's `UsbManager` (permission dialog + Bulk IN/OUT endpoints) to localhost TCP sockets so unrooted `$PREFIX/bin/adb`, Fastboot, and UART clients (such as AGY Device Hub) work over USB-C OTG cables.
 
 ---
 
@@ -81,15 +84,16 @@ Exposed via `addJavascriptInterface(bridge, "Android")` (and aliased to `window.
 
 ## 3. Layer 3: Patched Go Core Engine (`patches/`)
 
-The core binary (`language_server`, ~174 MB) is a 64-bit ELF executable compiled for Linux AArch64. Because Android kernels and environments diverge from standard GNU/Linux distributions, it undergoes automated Ahead-of-Time patching:
+The core binary (`language_server`, ~223 MB in `v2.37.0`) is a 64-bit ELF executable compiled for Linux AArch64. Because Android kernels and environments diverge from standard GNU/Linux distributions, it undergoes automated Ahead-of-Time patching:
 
 ```
 [Vanilla Go Core ELF]
         │
         ├──> groups/syscalls: seccomp bypass (faccessat2 / fchmodat2 -> faccessat / fchmodat)
-        ├──> groups/gates: eligibility & CLI authorization override
-        ├──> groups/resolv: length-preserving DNS path rewrite (/etc/resolv.conf -> etc//resolv.conf)
-        └──> groups/auth: OAuth redirect deep link patch
+        ├──> groups/resolv:   length-preserving DNS path rewrite (/etc/resolv.conf -> etc//resolv.conf)
+        ├──> groups/sigill:   preserve LD_PRELOAD SIGILL handler (liblse_compat.so on ARMv8.0-A)
+        ├──> groups/failfast: ARMv8.0-A .preinit_array CPU feature & preinit atomic compatibility
+        └──> groups/gates:    optional (--region-bypass) eligibility, voice & exebox sandbox gates
         │
 [Patched Core Engine] ── verified by runtime.manifest.json (SHA-256)
 ```
@@ -124,7 +128,7 @@ Each module in `bus/modules/` implements standard lifecycle functions:
 ## 5. Layer 5: Bionic Userspace & Toolchain (`env/`)
 
 To provide a full developer environment without containers, AGY incorporates an optimized Android Bionic userspace:
-- **`pkg` Package Manager (`tlx`):** A custom package manager written in pure Bash & AWK. Resolves Debian package dependencies, verifies SHA-256 sums, parses `.deb` archives directly via `ar`/`tar`, and manages installations without requiring `apt` or `dpkg` binaries.
+- **Native Rust `agy-box` Multicall Engine (`env/rust/agy-box`):** Single-binary ARM64 Bionic Rust toolkit providing a 4-thread parallel `pkg` manager (`rustls` + `.ar`/`.tar.{xz,gz,zst}`), zero-Python `inotify` `agy-daemon`, SIMD `agy-fix-paths`, native `agy-notify`, and direct `execve` runtime bridge shims (with POSIX Bash/AWK fallbacks in `env/pkg/` and `env/overlay/libexec/`).
 - **Length-Preserving Binary Rewriting:** Replaces hardcoded `/data/data/com.termux/files/usr` paths with `/data/data/com.agy///files/usr` without shifting ELF symbol tables.
 - **`agy-fix-paths` Utility:** Rewrites script shebangs and configuration paths upon package extraction.
 - **Standalone Shizuku (`rish`) Bridge:** Connects to Shizuku via `app_process` without linking external Java SDKs, with built-in `chmod 400` protections for Android 14+ (API 34).

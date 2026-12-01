@@ -1,12 +1,12 @@
 {
   "core": {
-    "path": "/sdcard/IA/antigravity-android/build/staging/language_server",
-    "sha256_final": "4664b763623b29264da2895f37a4d7d8fa27eb5d15b64e79c69f4d749a8460cd",
-    "sha256_initial": "55a576b25af47332e8523031d7feb44e0dbefc219289dae6c593534802e73e49",
-    "size": 222450352,
+    "path": "build/staging/language_server",
+    "sha256_final": "4b8f1a074988b000896d815232f24831b9b56658395614c91b92a40f0cf4d43a",
+    "sha256_initial": "fb69ae2716a7e7e125cb7565a85bcffb5d94354a710464fad115ecf4046089e9",
+    "size": 223040224,
     "version": "go1.28-20261102-RC01 cl/1012564305 +298f53e483 X:fieldtrack,boringcrypto,nogolistexportnewformat"
   },
-  "generated_at": "2026-11-28T12:51:58Z",
+  "generated_at": "2026-12-01T20:39:25Z",
   "groups": [
     {
       "changed": 2,
@@ -16,8 +16,8 @@
           "elf_base": "0x0",
           "functions": {
             "syscall.faccessat2": {
-              "entry": "0x5a04ce0",
-              "mov_offset": "0x5a04e14",
+              "entry": "0x5a3fce0",
+              "mov_offset": "0x5a3fe14",
               "new_count": 0,
               "old_count": 1,
               "present": true,
@@ -25,8 +25,8 @@
               "state": "patch"
             },
             "syscall.fchmodat2": {
-              "entry": "0x5a04f50",
-              "mov_offset": "0x5a05084",
+              "entry": "0x5a3ff50",
+              "mov_offset": "0x5a40084",
               "new_count": 0,
               "old_count": 1,
               "present": true,
@@ -37,23 +37,23 @@
           "is_primary": true,
           "kind": "go",
           "pclntab": {
-            "nfunc": 181661,
-            "offset": "0x1738a48"
+            "nfunc": 182254,
+            "offset": "0x174cb90"
           },
-          "region_end": "0xb47f570",
+          "region_end": "0xb507137",
           "text": {
-            "offset": "0x595c000",
-            "size": "0x35d1510"
+            "offset": "0x5997000",
+            "size": "0x36072b0"
           }
         },
         {
-          "elf_base": "0xb47f570",
+          "elf_base": "0xb507137",
           "is_primary": false,
           "kind": "elf, no Go pclntab (skipped)",
-          "region_end": "0xd4252b0",
+          "region_end": "0xd4b52e0",
           "text": {
-            "offset": "0xb6a3010",
-            "size": "0x2e3980"
+            "offset": "0xb729897",
+            "size": "0x2e4760"
           }
         }
       ],
@@ -70,14 +70,14 @@
       "group": "seccomp",
       "id": "seccomp",
       "messages": [
-        "go elf @0x0: .text@0x595c000 pclntab@0x1738a48 nfunc=181661",
-        "syscall.faccessat2 @0x5a04e14: patched 439 -> 48",
-        "syscall.fchmodat2 @0x5a05084: patched 452 -> 53"
+        "go elf @0x0: .text@0x5997000 pclntab@0x174cb90 nfunc=182254",
+        "syscall.faccessat2 @0x5a3fe14: patched 439 -> 48",
+        "syscall.fchmodat2 @0x5a40084: patched 452 -> 53"
       ],
       "offsets": {
         "elf_0x0": {
-          "syscall.faccessat2": "0x5a04e14",
-          "syscall.fchmodat2": "0x5a05084"
+          "syscall.faccessat2": "0x5a3fe14",
+          "syscall.fchmodat2": "0x5a40084"
         }
       },
       "state": "patched"
@@ -99,7 +99,7 @@
       },
       "offsets": {
         "clean": [
-          "0x4e235a1"
+          "0x4e71bce"
         ],
         "rejected": [],
         "replacement": []
@@ -122,7 +122,7 @@
       },
       "offsets": {
         "raw": [
-          "0x59f1440"
+          "0x5a2c440"
         ],
         "replacement": []
       },
@@ -151,11 +151,11 @@
       },
       "offsets": {
         "atomic_raw": [
-          "0x8efec4c"
+          "0x8f6faac"
         ],
         "atomic_replacement": [],
         "cpu_raw": [
-          "0x8e91c94"
+          "0x8f02a14"
         ],
         "cpu_replacement": []
       },

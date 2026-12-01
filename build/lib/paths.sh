@@ -19,6 +19,7 @@ load_app_env() {
     local file="$1" line key value
     [ -f "$file" ] || { printf '\n[FATAL] env file not found: %s\n' "$file" >&2; exit 1; }
     while IFS= read -r line || [ -n "$line" ]; do
+        line="${line%$'\r'}"
         case "$line" in
             ''|\#*) continue ;;
             *=*) ;;

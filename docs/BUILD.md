@@ -93,11 +93,14 @@ To test and verify individual components without triggering a full APK build:
 
 ### Test Binary Patches
 ```bash
-# In-memory unittests
-python3 -m unittest discover -s patches/tests
+# Dry-run standard patch verification (without modifying the binary)
+python3 patches/patch_runner.py build/staging/language_server --skip-gates --dry-run --no-manifest
 
-# Dry-run patch verification against staged core
-python3 patches/patch_runner.py build/staging/language_server --verify
+# Full verification (including optional --region-bypass gates)
+python3 patches/patch_runner.py build/staging/language_server --dry-run --no-manifest
+
+# Verify an already-patched staged core
+python3 patches/patch_runner.py build/staging/language_server --skip-gates --verify
 ```
 
 ### Test Shell Bus

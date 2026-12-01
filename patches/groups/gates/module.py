@@ -53,13 +53,14 @@ def run(target_path, verify=False, dry_run=False, allow_missing=False, log=print
         return False, report
 
     st = analyze(data)
+    vc2_to_patch = st["raw_vc2"] + st["stale_vc2"]
     summary = {
         "cli": len(st["raw_cli"]) + len(st["pat_cli"]),
         "manager": len(st["raw_mgr"]) + len(st["pat_mgr"]),
         "voice_relay": len(st["raw_vrel"]) + len(st["pat_vrel"]),
         "voice_allowed": len(st["raw_vall"]) + len(st["pat_vall"]),
         "voice_cfg_s1": len(st["raw_vc1"]) + len(st["pat_vc1"]),
-        "voice_cfg_s2": len(st["raw_vc2"]) + len(st["pat_vc2"]),
+        "voice_cfg_s2": len(vc2_to_patch) + len(st["pat_vc2"]),
         "sbox_avail": len(st["raw_sbox_avail"]) + len(st["pat_sbox_avail"]),
         "sbox_init": len(st["raw_sbox_init"]) + len(st["pat_sbox_init"]),
         "sbox_prep": len(st["raw_sbox_prep"]) + len(st["pat_sbox_prep"]),
@@ -70,7 +71,7 @@ def run(target_path, verify=False, dry_run=False, allow_missing=False, log=print
         "voice_relay": {"raw": len(st["raw_vrel"]), "patched": len(st["pat_vrel"])},
         "voice_allowed": {"raw": len(st["raw_vall"]), "patched": len(st["pat_vall"])},
         "voice_cfg_s1": {"raw": len(st["raw_vc1"]), "patched": len(st["pat_vc1"])},
-        "voice_cfg_s2": {"raw": len(st["raw_vc2"]), "patched": len(st["pat_vc2"])},
+        "voice_cfg_s2": {"raw": len(vc2_to_patch), "patched": len(st["pat_vc2"])},
         "sbox_avail": {"raw": len(st["raw_sbox_avail"]), "patched": len(st["pat_sbox_avail"])},
         "sbox_init": {"raw": len(st["raw_sbox_init"]), "patched": len(st["pat_sbox_init"])},
         "sbox_prep": {"raw": len(st["raw_sbox_prep"]), "patched": len(st["pat_sbox_prep"])},
@@ -86,8 +87,9 @@ def run(target_path, verify=False, dry_run=False, allow_missing=False, log=print
         "voice_allowed_patched": hex_list(st["pat_vall"]),
         "voice_cfg_s1_raw": hex_list(st["raw_vc1"]),
         "voice_cfg_s1_patched": hex_list(st["pat_vc1"]),
-        "voice_cfg_s2_raw": hex_list(st["raw_vc2"]),
+        "voice_cfg_s2_raw": hex_list(vc2_to_patch),
         "voice_cfg_s2_patched": hex_list(st["pat_vc2"]),
+        "voice_cfg_s2_target": hex(st["vc2_target"]) if st["vc2_target"] is not None else None,
         "sbox_avail_raw": hex_list(st["raw_sbox_avail"]),
         "sbox_avail_patched": hex_list(st["pat_sbox_avail"]),
         "sbox_init_raw": hex_list(st["raw_sbox_init"]),
@@ -95,6 +97,11 @@ def run(target_path, verify=False, dry_run=False, allow_missing=False, log=print
         "sbox_prep_raw": hex_list(st["raw_sbox_prep"]),
         "sbox_prep_patched": hex_list(st["pat_sbox_prep"]),
     }
+
+    if st["vc2_target"] is None:
+        msg = "failed to resolve %s in pclntab" % sig.VOICE_CFG_S2_TARGET_FUNC
+        if not base.run_missing(report, allow_missing, TAG, log, msg):
+            return False, report
 
     for shape in ("cli", "manager", "voice_relay", "voice_allowed", "voice_cfg_s1", "voice_cfg_s2", "sbox_avail", "sbox_init", "sbox_prep"):
         total = summary[shape]
@@ -122,7 +129,7 @@ def run(target_path, verify=False, dry_run=False, allow_missing=False, log=print
             and len(st["pat_vall"]) == EXPECTED_COUNTS["voice_allowed"]
             and len(st["raw_vc1"]) == 0
             and len(st["pat_vc1"]) == EXPECTED_COUNTS["voice_cfg_s1"]
-            and len(st["raw_vc2"]) == 0
+            and len(vc2_to_patch) == 0
             and len(st["pat_vc2"]) == EXPECTED_COUNTS["voice_cfg_s2"]
             and len(st["raw_sbox_avail"]) == 0
             and len(st["pat_sbox_avail"]) == EXPECTED_COUNTS["sbox_avail"]
@@ -139,7 +146,7 @@ def run(target_path, verify=False, dry_run=False, allow_missing=False, log=print
         + len(st["raw_vrel"])
         + len(st["raw_vall"])
         + len(st["raw_vc1"])
-        + len(st["raw_vc2"])
+        + len(vc2_to_patch)
         + len(st["raw_sbox_avail"])
         + len(st["raw_sbox_init"])
         + len(st["raw_sbox_prep"])
@@ -162,8 +169,9 @@ def run(target_path, verify=False, dry_run=False, allow_missing=False, log=print
         data[off:off + len(sig.REPL_VOICE_ALLOWED)] = sig.REPL_VOICE_ALLOWED
     for off in st["raw_vc1"]:
         data[off:off + len(sig.REPL_VOICE_CFG_S1)] = sig.REPL_VOICE_CFG_S1
-    for off in st["raw_vc2"]:
-        data[off:off + len(sig.REPL_VOICE_CFG_S2)] = sig.REPL_VOICE_CFG_S2
+    for off in vc2_to_patch:
+        repl_vc2 = sig.build_voice_cfg_s2_repl(off, st["vc2_target"])
+        data[off:off + len(repl_vc2)] = repl_vc2
     for off in st["raw_sbox_avail"]:
         data[off:off + len(sig.REPL_SBOX_AVAIL)] = sig.REPL_SBOX_AVAIL
     for off in st["raw_sbox_init"]:
@@ -181,7 +189,7 @@ def run(target_path, verify=False, dry_run=False, allow_missing=False, log=print
     base.commit_write(
         target_path, data, log, TAG,
         "patched cli=%d manager=%d vrel=%d vall=%d vc1=%d vc2=%d sbox=%d/%d/%d" % (
-            len(st["raw_cli"]), len(st["raw_mgr"]), len(st["raw_vrel"]), len(st["raw_vall"]), len(st["raw_vc1"]), len(st["raw_vc2"]), len(st["raw_sbox_avail"]), len(st["raw_sbox_init"]), len(st["raw_sbox_prep"])))
+            len(st["raw_cli"]), len(st["raw_mgr"]), len(st["raw_vrel"]), len(st["raw_vall"]), len(st["raw_vc1"]), len(vc2_to_patch), len(st["raw_sbox_avail"]), len(st["raw_sbox_init"]), len(st["raw_sbox_prep"])))
     return True, report
 
 
