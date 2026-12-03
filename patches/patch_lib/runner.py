@@ -34,6 +34,7 @@ from . import manifest as _manifest
 GROUP_MODULES = [
     ("eligibility", "gates"),
     ("seccomp", "syscalls"),
+    ("userns", "userns"),
     ("resolv", "resolv"),
     ("sigill", "sigill"),
     ("failfast", "failfast"),

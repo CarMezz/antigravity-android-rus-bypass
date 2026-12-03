@@ -112,6 +112,15 @@ def apply_application_tab_patch(content):
     return content
 
 
+def apply_android_sandbox_capability_patch(content):
+    return must_replace(
+        content,
+        "wt=()=>goa()?!1:vt()||sFa()||uFa()",
+        'wt=()=>goa()||typeof window!=="undefined"&&window.Android||typeof navigator!=="undefined"&&navigator.userAgent.toLowerCase().includes("android")?!1:vt()||sFa()||uFa()',
+        "wt_android_sandbox_unsupported",
+    )
+
+
 def patch_main(file_path):
     if not os.path.isfile(file_path):
         print(f"[web-patch-2.37.0] file not found: {file_path}", file=sys.stderr)
@@ -127,6 +136,12 @@ def patch_main(file_path):
         and "agy-application-settings-anchor" in content
         and "F.createElement(ewd,null),q!==void 0" in content
     ):
+        if 'userAgent.toLowerCase().includes("android")?!1:vt()' not in content:
+            content = apply_android_sandbox_capability_patch(content)
+            with open(file_path, "w", encoding="utf-8", newline="\n") as f:
+                f.write(content)
+            print("[web-patch-2.37.0] Applied incremental Android sandbox capability check to main.js")
+            return True
         print("[web-patch-2.37.0] main.js already patched (v2.37.0 Android UI + Application Tab + Smart Marketplace V3 + RootEB)")
         return True
 
@@ -484,6 +499,7 @@ def patch_main(file_path):
     )
     content = must_replace(content, old_root_render, new_root_render, "root_error_boundary")
     content = apply_application_tab_patch(content)
+    content = apply_android_sandbox_capability_patch(content)
 
     assert "Desktop Mode" not in content, "Desktop Mode must not be present in Android main.js"
 

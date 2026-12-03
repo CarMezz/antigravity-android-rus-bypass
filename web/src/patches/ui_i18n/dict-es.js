@@ -762,6 +762,8 @@ var DICT_ES = {
   "Default Cog branch / ref": "Rama / referencia predeterminada de Cog",
   "Default Cog repository": "Repositorio predeterminado de Cog",
   "Default Customizations": "Personalizaciones predeterminadas",
+  "Default and Auto need the terminal sandbox, which isn't available on this host.": "Predeterminado y Auto requieren el sandbox de terminal, que no está disponible en este dispositivo.",
+  "Default needs the terminal sandbox, which isn't available on this host.": "Predeterminado requiere el sandbox de terminal, que no está disponible en este dispositivo.",
   "Default uses server-managed routing and Orchestrator quota. Custom pins specific models for orchestration and execution.": "El modo predeterminado usa enrutamiento gestionado y cuota del Orquestador. Personalizado fija modelos específicos para planificación y ejecución.",
   "Default workspace VCS": "VCS predeterminado del espacio de trabajo",
   "Definition:": "Definición:",

@@ -59,6 +59,9 @@ public final class OnboardingSeeder {
             if (!outside.isFile()) {
                 AtomicFileWriter.writeText(outside, "{}\n");
             }
+            if (!isKernelUserNsSupported()) {
+                migrateProjectSandboxSettings(projects);
+            }
         } catch (Exception e) {
             Log.w(TAG, "onboarding seed failed (continuing): " + e.getMessage());
         }
@@ -182,13 +185,33 @@ public final class OnboardingSeeder {
                 root.put("userSettings", userSettings);
                 modified = true;
             }
-            if (!userSettings.has("enableTerminalSandbox") || userSettings.optBoolean("enableTerminalSandbox", true)) {
-                userSettings.put("enableTerminalSandbox", false);
-                modified = true;
-            }
-            if (!userSettings.has("sandboxEnabledAtV2Migration") || userSettings.optBoolean("sandboxEnabledAtV2Migration", true)) {
-                userSettings.put("sandboxEnabledAtV2Migration", false);
-                modified = true;
+            boolean userNsSupported = isKernelUserNsSupported();
+            if (!userNsSupported) {
+                if (!userSettings.has("enableTerminalSandbox") || userSettings.optBoolean("enableTerminalSandbox", true)) {
+                    userSettings.put("enableTerminalSandbox", false);
+                    modified = true;
+                }
+                if (!userSettings.has("sandboxEnabledAtV2Migration") || userSettings.optBoolean("sandboxEnabledAtV2Migration", true)) {
+                    userSettings.put("sandboxEnabledAtV2Migration", false);
+                    modified = true;
+                }
+                String autoPolicy = userSettings.optString("autoExecutionPolicy", "");
+                if (autoPolicy.isEmpty()
+                        || "CASCADE_COMMANDS_AUTO_EXECUTION_UNSPECIFIED".equals(autoPolicy)
+                        || "CASCADE_COMMANDS_AUTO_EXECUTION_PROCEED_IN_SANDBOX".equals(autoPolicy)
+                        || "CASCADE_COMMANDS_AUTO_EXECUTION_AUTO".equals(autoPolicy)) {
+                    userSettings.put("autoExecutionPolicy", "CASCADE_COMMANDS_AUTO_EXECUTION_OFF");
+                    modified = true;
+                }
+                String preset = userSettings.optString("permissionPreset", "");
+                if (preset.isEmpty()
+                        || "AGENT_PERMISSION_PRESET_UNSPECIFIED".equals(preset)
+                        || "AGENT_PERMISSION_PRESET_DEFAULT".equals(preset)
+                        || "AGENT_PERMISSION_PRESET_AUTO".equals(preset)
+                        || "AGENT_PERMISSION_PRESET_VETTED".equals(preset)) {
+                    userSettings.put("permissionPreset", "AGENT_PERMISSION_PRESET_REQUEST_REVIEW");
+                    modified = true;
+                }
             }
             if (!userSettings.has("nonWorkspaceFileAccessPolicy")) {
                 userSettings.put("nonWorkspaceFileAccessPolicy", "AGENT_SETTING_POLICY_ALLOW");
@@ -266,6 +289,70 @@ public final class OnboardingSeeder {
             AtomicFileWriter.writeText(target, content);
         }
         Log.i(TAG, "seeded onboarding state (was missing): " + target);
+    }
+
+    private static boolean isKernelUserNsSupported() {
+        try {
+            File maxUserNs = new File("/proc/sys/user/max_user_namespaces");
+            if (!maxUserNs.isFile()) {
+                return false;
+            }
+            try (InputStream in = new FileInputStream(maxUserNs)) {
+                String val = IoUtil.readAll(in, "UTF-8").trim();
+                return !val.isEmpty() && !"0".equals(val);
+            }
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    private static void migrateProjectSandboxSettings(File projectsDir) {
+        File[] files = projectsDir.listFiles();
+        if (files == null) {
+            return;
+        }
+        for (File pf : files) {
+            if (!pf.isFile() || !pf.getName().endsWith(".json") || "outside-of-project.json".equals(pf.getName())) {
+                continue;
+            }
+            try {
+                String raw;
+                try (InputStream in = new FileInputStream(pf)) {
+                    raw = IoUtil.readAll(in, "UTF-8").trim();
+                }
+                if (raw.isEmpty()) {
+                    continue;
+                }
+                JSONObject proj = new JSONObject(raw);
+                JSONObject settings = proj.optJSONObject("settings");
+                if (settings == null) {
+                    continue;
+                }
+                boolean changed = false;
+                if (settings.optBoolean("sandboxMode", false)) {
+                    settings.put("sandboxMode", false);
+                    changed = true;
+                }
+                String autoPolicy = settings.optString("autoExecutionPolicy", "");
+                if ("CASCADE_COMMANDS_AUTO_EXECUTION_PROCEED_IN_SANDBOX".equals(autoPolicy)
+                        || "CASCADE_COMMANDS_AUTO_EXECUTION_AUTO".equals(autoPolicy)) {
+                    settings.put("autoExecutionPolicy", "CASCADE_COMMANDS_AUTO_EXECUTION_OFF");
+                    changed = true;
+                }
+                String preset = settings.optString("permissionPreset", "");
+                if ("AGENT_PERMISSION_PRESET_DEFAULT".equals(preset)
+                        || "AGENT_PERMISSION_PRESET_AUTO".equals(preset)
+                        || "AGENT_PERMISSION_PRESET_VETTED".equals(preset)) {
+                    settings.put("permissionPreset", "AGENT_PERMISSION_PRESET_REQUEST_REVIEW");
+                    changed = true;
+                }
+                if (changed) {
+                    AtomicFileWriter.writeText(pf, proj.toString(2) + "\n");
+                    Log.i(TAG, "migrated project sandbox settings for Android kernel: " + pf.getName());
+                }
+            } catch (Exception ignored) {
+            }
+        }
     }
 
     private static void deleteRecursive(File f) {

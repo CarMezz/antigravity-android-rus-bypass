@@ -762,6 +762,8 @@ var DICT_AR = {
   "Default Cog branch / ref": "فرع / مرجع Cog الافتراضي",
   "Default Cog repository": "مستودع Cog الافتراضي",
   "Default Customizations": "التخصيصات الافتراضية",
+  "Default and Auto need the terminal sandbox, which isn't available on this host.": "يتطلب وضعا «الافتراضي» و«تلقائي» بيئة الطرفية المعزولة (Sandbox)، وهي غير متاحة على هذا الجهاز.",
+  "Default needs the terminal sandbox, which isn't available on this host.": "يتطلب الوضع «الافتراضي» بيئة الطرفية المعزولة (Sandbox)، وهي غير متاحة على هذا الجهاز.",
   "Default uses server-managed routing and Orchestrator quota. Custom pins specific models for orchestration and execution.": "يستخدم الوضع الافتراضي التوجيه المُدار وحصة المنسّق. يتيح الوضع المخصص تثبيت نماذج محددة للتخطيط والتنفيذ.",
   "Default workspace VCS": "نظام التحكم بالإصدارات (VCS) الافتراضي لمساحة العمل",
   "Definition:": "التعريف:",

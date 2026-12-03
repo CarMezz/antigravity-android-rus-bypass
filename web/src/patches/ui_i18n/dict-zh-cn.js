@@ -762,6 +762,8 @@ var DICT_ZH_CN = {
   "Default Cog branch / ref": "默认 Cog 分支 / 引用",
   "Default Cog repository": "默认 Cog 仓库",
   "Default Customizations": "默认自定义项",
+  "Default and Auto need the terminal sandbox, which isn't available on this host.": "“默认”和“自动”模式需要终端沙盒支持，当前设备内核不可用。",
+  "Default needs the terminal sandbox, which isn't available on this host.": "“默认”模式需要终端沙盒支持，当前设备内核不可用。",
   "Default uses server-managed routing and Orchestrator quota. Custom pins specific models for orchestration and execution.": "“默认”使用服务端托管路由和编排器配额。“自定义”可为编排和执行固定特定模型。",
   "Default workspace VCS": "工作区默认版本控制 (VCS)",
   "Definition:": "定义：",

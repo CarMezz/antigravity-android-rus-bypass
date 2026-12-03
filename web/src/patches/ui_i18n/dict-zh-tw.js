@@ -762,6 +762,8 @@ var DICT_ZH_TW = {
   "Default Cog branch / ref": "預設 Cog 分支 / 參照",
   "Default Cog repository": "預設 Cog 儲存庫",
   "Default Customizations": "預設自訂項目",
+  "Default and Auto need the terminal sandbox, which isn't available on this host.": "「預設」與「自動」模式需要終端機沙盒支援，目前裝置核心無法使用。",
+  "Default needs the terminal sandbox, which isn't available on this host.": "「預設」模式需要終端機沙盒支援，目前裝置核心無法使用。",
   "Default uses server-managed routing and Orchestrator quota. Custom pins specific models for orchestration and execution.": "「預設」會使用伺服器託管路由與編排器配額。「自訂」則可為編排與執行固定特定模型。",
   "Default workspace VCS": "工作區預設版本控制 (VCS)",
   "Definition:": "定義：",

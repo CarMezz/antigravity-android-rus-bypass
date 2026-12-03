@@ -18,7 +18,8 @@ This document details the low-level AOT (Ahead-of-Time) binary patch pipeline us
 ```
 patches/
 ├── groups/
-│   ├── syscalls/      # Android Seccomp Bypass (faccessat2, fchmodat2)
+│   ├── syscalls/      # Android Seccomp Bypass (faccessat2, fchmodat2, pidfd_open, copy_file_range)
+│   ├── userns/        # Android Kernel CONFIG_USER_NS=n Capability Detection (exebox.userNamespacesBlocked)
 │   ├── resolv/        # Length-preserving DNS Resolver Rewrite
 │   ├── sigill/        # Preserve LD_PRELOAD SIGILL Handler (ARMv8.0-A)
 │   ├── failfast/      # ARMv8.0-A .preinit_array CPU Check & Atomic Bypass
@@ -36,6 +37,10 @@ patches/
   3. Replaces Android 7–10 seccomp-trapped probe syscalls with clean in-place `ENOSYS` (`38`) returns so Go automatically uses its POSIX fallback paths without ever executing the blocked syscall:
      - `internal/syscall/unix.PidFDOpen` & `x/sys/unix.PidfdOpen` (`434`, `pidfd_open`) $\longrightarrow$ `(-1, syscall.ENOSYS)`.
      - `internal/syscall/unix.CopyFileRange` (`285`, `copy_file_range`) $\longrightarrow$ `(0, syscall.ENOSYS)`.
+
+### A2. Android Kernel `CONFIG_USER_NS=n` Detection (`groups/userns`)
+- **Problem:** Upstream `exebox.userNamespacesBlocked` checks whether `/proc/sys/user/max_user_namespaces` equals `"0"`, but ignores `ENOENT` when the sysctl does not exist at all. Because Android GKI kernels compile out Linux user namespaces (`CONFIG_USER_NS=n`), `/proc/sys/user/max_user_namespaces` is absent, causing `exebox.Availability()` to falsely report `sandboxAvailable = true`, auto-enrolling users in sandboxed modes (`maybeEnrollNewUserInAutoMode`), and failing every `run_command` with `fork/exec .../libloader.so: invalid argument` (`EINVAL` on `CLONE_NEWUSER`).
+- **Solution:** Resolves `google3/devtools/ai/sandbox/exebox.userNamespacesBlocked` via Go `pclntab` and redirects the `err != nil` branch of the `/proc/sys/user/max_user_namespaces` read (`len == 34`) directly to the function's `"user namespaces are disabled"` return block (`sandboxAvailable = false`), while preserving normal sysctl evaluation on kernels where `CONFIG_USER_NS=y`.
 
 ### B. DNS Resolver Rewrite (`groups/resolv`)
 - **Problem:** When running with `GODEBUG=netdns=go`, the Go resolver attempts to open `/etc/resolv.conf`, which does not exist on Android.

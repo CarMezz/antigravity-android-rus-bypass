@@ -1,12 +1,12 @@
 {
   "core": {
     "path": "build/staging/language_server",
-    "sha256_final": "5b436650c193ea4a39fc1575a302155f0a96af85f8bf82662f82643ade8157fe",
+    "sha256_final": "63fe247a2286af81f93643fed540d3d70ca4cffc313f06f1cf5e9a1ed6078d56",
     "sha256_initial": "fb69ae2716a7e7e125cb7565a85bcffb5d94354a710464fad115ecf4046089e9",
     "size": 223040224,
     "version": "go1.28-20261102-RC01 cl/1012564305 +298f53e483 X:fieldtrack,boringcrypto,nogolistexportnewformat"
   },
-  "generated_at": "2026-12-03T03:04:14Z",
+  "generated_at": "2026-12-03T13:08:17Z",
   "groups": [
     {
       "changed": 6,
@@ -140,6 +140,31 @@
           "syscall.faccessat2": "0x5a3fe14",
           "syscall.fchmodat2": "0x5a40084"
         }
+      },
+      "state": "patched"
+    },
+    {
+      "changed": 1,
+      "description": "Treat missing /proc/sys/user/max_user_namespaces (CONFIG_USER_NS=n on Android) as unavailable in exebox.userNamespacesBlocked.",
+      "expected_counts": {
+        "max_user_namespaces_enoent": 1
+      },
+      "file": "userns",
+      "group": "userns",
+      "id": "userns",
+      "messages": [
+        "patched google3/devtools/ai/sandbox/exebox.userNamespacesBlocked @0x66a8288"
+      ],
+      "observed_counts": {
+        "patched": 0,
+        "raw": 1
+      },
+      "offsets": {
+        "function": "0x66a8240",
+        "patched": [],
+        "raw": [
+          "0x66a8288"
+        ]
       },
       "state": "patched"
     },

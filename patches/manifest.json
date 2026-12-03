@@ -71,6 +71,23 @@
       "verify": "in every Go ELF: old==0 & new>=1 for every present target"
     },
     {
+      "id": "userns",
+      "group": "userns",
+      "mode": "patch",
+      "file": "userns",
+      "module": "groups/userns/module.py",
+      "description": "Treat missing /proc/sys/user/max_user_namespaces (CONFIG_USER_NS=n on Android) as unavailable in exebox.userNamespacesBlocked.",
+      "precondition": "primary Go ELF pclntab resolves runtime.memmove and exebox.userNamespacesBlocked with exactly 1 max_user_namespaces ENOENT branch.",
+      "expected_counts": {
+        "max_user_namespaces_enoent": 1
+      },
+      "signatures": {
+        "raw": "B +0x18 after readFile(\"/proc/sys/user/max_user_namespaces\") err!=nil check",
+        "patched": "B +0x2c to \"user namespaces are disabled\" return block"
+      },
+      "verify": "raw count==0 and patched count==1"
+    },
+    {
       "id": "resolv",
       "group": "resolv",
       "file": "resolv",
