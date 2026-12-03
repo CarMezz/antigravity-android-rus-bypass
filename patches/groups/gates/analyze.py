@@ -13,13 +13,15 @@ def resolve_voice_cfg_s2_target(data):
     pcln = scan.find_pclntab(data, 0, len(data))
     if pcln is None:
         return None
+    text_base = scan.resolve_text_base(data, 0, text_off, pcln)
     found = scan.find_function(data, pcln, sig.VOICE_CFG_S2_TARGET_FUNC)
     if found is None:
         return None
     entry_off, _ = found
-    if not (0 <= entry_off < text_sz):
+    target = text_base + entry_off
+    if not (text_off <= target < text_off + text_sz):
         return None
-    return text_off + entry_off
+    return target
 
 
 def analyze(data):

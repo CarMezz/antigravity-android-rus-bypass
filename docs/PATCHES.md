@@ -27,13 +27,15 @@ patches/
 ```
 
 ### A. Android Seccomp Bypass (`groups/syscalls`)
-- **Problem:** Modern Linux kernels support `faccessat2` (syscall #439 on arm64) and `fchmodat2` (syscall #452 on arm64). Android's seccomp filter intercepts these syscalls with `SECCOMP_RET_TRAP`, killing the process immediately with `SIGSYS`.
-- **Solution:** Rather than blind byte replacement across the ~223 MB binary, the module parses the Go runtime `pclntab` header:
-  1. Validates `pclntab` by locating the `runtime.memmove` test symbol.
-  2. Resolves function boundaries for `syscall.faccessat2` and `syscall.fchmodat2`.
-  3. Replaces the `MOVZ X0, #imm` instruction loading the syscall number:
-     - `syscall.faccessat2`: `MOVZ X0, #439` (`0xe0 0x36 0x80 0xd2`) $\longrightarrow$ `MOVZ X0, #48` (`0x00 0x06 0x80 0xd2`) $\to$ retargets to `faccessat`.
-     - `syscall.fchmodat2`: `MOVZ X0, #452` (`0x80 0x38 0x80 0xd2`) $\longrightarrow$ `MOVZ X0, #53` (`0xa0 0x06 0x80 0xd2`) $\to$ retargets to `fchmodat`.
+- **Problem:** Modern Linux kernels (4.5–5.8+) added `copy_file_range` (285), `pidfd_open` (434), `faccessat2` (439), and `fchmodat2` (452). On Android (especially Android 7–10 / kernels `< 5.3`), Android's seccomp-BPF filter intercepts these syscalls with `SECCOMP_RET_TRAP`, killing the process with `SIGSYS` before Go's runtime fallback (`kill`/`/proc/<pid>` or `read`/`write`) can run.
+- **Solution:** Rather than blind byte replacement across the ~223 MB binary, the module parses the Go runtime `pclntab` and resolves the exact `runtime.text` (`textStart`) via ELF `.rela.dyn` (`moduledata`):
+  1. Validates `pclntab` by locating `runtime.memmove`.
+  2. Resolves exact function boundaries and retargets syscall numbers inside function bodies:
+     - `syscall.faccessat2` & `x/sys/unix.Faccessat2`: `MOVZ X0/X1, #439` $\longrightarrow$ `#48` (`faccessat`).
+     - `syscall.fchmodat2`: `MOVZ X0, #452` $\longrightarrow$ `#53` (`fchmodat`).
+  3. Replaces Android 7–10 seccomp-trapped probe syscalls with clean in-place `ENOSYS` (`38`) returns so Go automatically uses its POSIX fallback paths without ever executing the blocked syscall:
+     - `internal/syscall/unix.PidFDOpen` & `x/sys/unix.PidfdOpen` (`434`, `pidfd_open`) $\longrightarrow$ `(-1, syscall.ENOSYS)`.
+     - `internal/syscall/unix.CopyFileRange` (`285`, `copy_file_range`) $\longrightarrow$ `(0, syscall.ENOSYS)`.
 
 ### B. DNS Resolver Rewrite (`groups/resolv`)
 - **Problem:** When running with `GODEBUG=netdns=go`, the Go resolver attempts to open `/etc/resolv.conf`, which does not exist on Android.

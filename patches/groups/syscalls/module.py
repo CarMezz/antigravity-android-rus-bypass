@@ -1,24 +1,26 @@
-"""Android-seccomp syscall retarget patch.
+"""Android-seccomp syscall retarget & ENOSYS fallback patch.
 
-Remove Android-seccomp-trapped syscalls from the Antigravity arm64 Go core and
-from every embedded Go helper ELF.
-
-How targets are found (no fixed offsets):
+Removes Android-seccomp-trapped syscalls from the Antigravity arm64 Go core
+and from every embedded Go helper ELF so Go's built-in POSIX fallbacks work
+across Android 7–16 without triggering SIGSYS:
 
   * ELF64-LE AArch64 header magic scan finds every embedded ELF.
-  * Each ELF's `.text` comes from its own section headers (base relative).
-  * The Go pclntab (magic 0xfffffff1 / 0xfffffff0 / 0xfffffff2) is located
-    inside the ELF's region and parsed.
-  * `syscall.faccessat2` / `syscall.fchmodat2` are resolved through the
-    pclntab; the MOVZ is then matched **only inside the function body**.
+  * Each ELF's `.text` and exact `runtime.text` (`pclntab.textStart`) come
+    from its own section headers + `.rela.dyn` (no fixed offsets).
+  * Target functions are resolved through Go `pclntab` and patched strictly
+    inside each function body:
+      - `syscall.faccessat2` (439 -> 48), `syscall.fchmodat2` (452 -> 53),
+        and `x/sys/unix.Faccessat2` (439 -> 48)
+      - `internal/syscall/unix.PidFDOpen` (434 -> ENOSYS, fixes Android 7–10
+        SIGSYS in `os.checkPidfd` / `os.FindProcess`)
+      - `internal/syscall/unix.CopyFileRange` (285 -> ENOSYS, fixes Android
+        7–10 SIGSYS in `io.Copy` / `internal/poll.CopyFileRange`)
+      - `x/sys/unix.PidfdOpen` (434 -> ENOSYS)
 
-A naive global MOVZ scan is forbidden: it has protobuf/data false positives
-(439 appears 6 times and 452 appears 5 times in the fresh core).
-
-Fail-closed: a present target that cannot be unambiguously patched (0 or >1
-MOVZ inside the body, or an unparsable pclntab) aborts without writing.
+Fail-closed: any unexpected or ambiguous body aborts without writing.
 """
 
+import struct
 import sys
 
 from patch_lib import cli as _cli
@@ -28,15 +30,135 @@ from groups.syscalls import signatures as sig
 GROUP_ID = "seccomp"
 GROUP = "seccomp"
 FILE = "syscalls"
-DESCRIPTION = "Retarget faccessat2(439)->faccessat(48) and fchmodat2(452)->fchmodat(53)."
+DESCRIPTION = (
+    "Retarget faccessat2(439)->faccessat(48), fchmodat2(452)->fchmodat(53), "
+    "and stub pidfd_open(434)/copy_file_range(285)->ENOSYS for Android 7-10 seccomp."
+)
 TAG = "patch_syscalls"
+
+
+def _is_bl(word):
+    return (word & 0xFC000000) == 0x94000000
+
+
+def _is_cbz_reg(word, reg):
+    return (word & 0xFF00001F) == (0xB4000000 | (reg & 31))
+
+
+def _is_cbnz_reg(word, reg):
+    return (word & 0xFF00001F) == (0xB5000000 | (reg & 31))
+
+
+def _is_ldr_sp_reg(word, reg):
+    # ldr X<reg>, [sp, #imm]  (Rn=31, 64-bit unsigned offset load: 0xF94003E0)
+    return (word & 0xFFC003FF) == (0xF94003E0 | (reg & 31))
+
+
+def _analyze_enosys_body(body, kind, syscall_imm):
+    """Analyze a function body for an ENOSYS stub patch.
+
+    Returns (status, edits, c_old, c_new) where `edits` is a list of
+    (rel_offset, replacement_bytes). status in patch/already/empty/ambiguous.
+    """
+    if kind == "pidfd_open":
+        # Raw:     movz x0, #434 ; bl syscall.Syscall ; cbz x2, ...
+        # Patched: movz x2, #38  ; nop                ; cbz x2, ...
+        old_mov = scan.movz_reg(0, syscall_imm)
+        pat_seq = scan.movz_reg(2, sig.ENOSYS) + scan.NOP_INSN
+        raw_hits = []
+        pat_hits = []
+        for off in range(0, len(body) - 12 + 1, 4):
+            w2 = struct.unpack_from("<I", body, off + 8)[0]
+            if not _is_cbz_reg(w2, 2):
+                continue
+            if body[off:off + 4] == old_mov and _is_bl(struct.unpack_from("<I", body, off + 4)[0]):
+                raw_hits.append(off)
+            elif body[off:off + 8] == pat_seq:
+                pat_hits.append(off)
+        if len(raw_hits) == 1 and len(pat_hits) == 0 and body.count(old_mov) == 1:
+            return "patch", [(raw_hits[0], pat_seq)], 1, 0
+        if len(raw_hits) == 0 and len(pat_hits) == 1 and body.count(old_mov) == 0:
+            return "already", [], 0, 1
+        if len(raw_hits) == 0 and len(pat_hits) == 0:
+            return "empty", [], body.count(old_mov), 0
+        return "ambiguous", [], len(raw_hits), len(pat_hits)
+
+    if kind == "copy_file_range":
+        # Raw:     movz x0, #285 ; ... ; bl syscall.Syscall6 ; cbnz x2, ...
+        # Patched: movz x0, #0   ; ... ; movz x2, #38        ; cbnz x2, ...
+        old_mov = scan.movz_reg(0, syscall_imm)
+        new_x0 = scan.movz_reg(0, 0)
+        new_x2 = scan.movz_reg(2, sig.ENOSYS)
+        raw_hits = []
+        pat_hits = []
+        for off in range(0, len(body) - 8 + 1, 4):
+            if body[off:off + 4] == old_mov:
+                for bl_off in range(off + 4, min(off + 36, len(body) - 4), 4):
+                    w_bl = struct.unpack_from("<I", body, bl_off)[0]
+                    w_nx = struct.unpack_from("<I", body, bl_off + 4)[0]
+                    if _is_bl(w_bl) and _is_cbnz_reg(w_nx, 2):
+                        raw_hits.append((off, bl_off))
+                        break
+            elif body[off:off + 4] == new_x0:
+                for m_off in range(off + 4, min(off + 36, len(body) - 4), 4):
+                    w_nx = struct.unpack_from("<I", body, m_off + 4)[0]
+                    if body[m_off:m_off + 4] == new_x2 and _is_cbnz_reg(w_nx, 2):
+                        pat_hits.append((off, m_off))
+                        break
+        if len(raw_hits) == 1 and len(pat_hits) == 0 and body.count(old_mov) == 1:
+            mov_off, bl_off = raw_hits[0]
+            return "patch", [(mov_off, new_x0), (bl_off, new_x2)], 1, 0
+        if len(raw_hits) == 0 and len(pat_hits) == 1 and body.count(old_mov) == 0:
+            return "already", [], 0, 1
+        if len(raw_hits) == 0 and len(pat_hits) == 0:
+            return "empty", [], body.count(old_mov), 0
+        return "ambiguous", [], len(raw_hits), len(pat_hits)
+
+    if kind == "unix_pidfd_open":
+        # Raw:     movz x2, #434 ; ... ; bl unix.Syscall ; ldr x0,[sp,#..] ; ldr x1,[sp,#..] ; cbz x1, ...
+        # Patched: nop           ; ... ; movn x0, #0     ; movz x1, #38    ; nop             ; cbz x1, ...
+        old_mov = scan.movz_reg(2, syscall_imm)
+        pat_seq = scan.movn_reg(0, 0) + scan.movz_reg(1, sig.ENOSYS) + scan.NOP_INSN
+        raw_hits = []
+        pat_hits = []
+        for off in range(0, len(body) - 16 + 1, 4):
+            w_cbz = struct.unpack_from("<I", body, off + 12)[0]
+            if not _is_cbz_reg(w_cbz, 1):
+                continue
+            w0 = struct.unpack_from("<I", body, off)[0]
+            w1 = struct.unpack_from("<I", body, off + 4)[0]
+            w2 = struct.unpack_from("<I", body, off + 8)[0]
+            if _is_bl(w0) and _is_ldr_sp_reg(w1, 0) and _is_ldr_sp_reg(w2, 1):
+                # Find matching movz x2, #434 shortly before BL
+                m_off = body.rfind(old_mov, max(0, off - 24), off)
+                if m_off >= 0:
+                    raw_hits.append((m_off, off))
+            elif body[off:off + 12] == pat_seq:
+                pat_hits.append(off)
+        if len(raw_hits) == 1 and len(pat_hits) == 0 and body.count(old_mov) == 1:
+            m_off, bl_off = raw_hits[0]
+            return "patch", [(m_off, scan.NOP_INSN), (bl_off, pat_seq)], 1, 0
+        if len(raw_hits) == 0 and len(pat_hits) == 1 and body.count(old_mov) == 0:
+            return "already", [], 0, 1
+        if len(raw_hits) == 0 and len(pat_hits) == 0:
+            return "empty", [], body.count(old_mov), 0
+        return "ambiguous", [], len(raw_hits), len(pat_hits)
+
+    raise ValueError("unknown ENOSYS patch kind: %r" % (kind,))
 
 
 def run(target_path, verify=False, dry_run=False, allow_missing=False, log=print):
     report = mb.new_report(
         GROUP_ID, GROUP, FILE, DESCRIPTION,
-        expected={"main": {"faccessat2": 1, "fchmodat2": 1},
-                  "helper_go_elfs": {"faccessat2": 1}},
+        expected={
+            "main": {
+                "faccessat2": 1,
+                "fchmodat2": 1,
+                "pidfd_open": 1,
+                "copy_file_range": 1,
+            },
+            "helper_go_elfs": {"faccessat2": 1},
+        },
         elves=[], offsets={})
 
     data = mb.read_target(target_path, report)
@@ -73,11 +195,16 @@ def run(target_path, verify=False, dry_run=False, allow_missing=False, log=print
             continue
 
         go_elves += 1
+        text_base = scan.resolve_text_base(data, base, text_off, pcln)
         entry["kind"] = "go"
-        entry["pclntab"] = {"offset": hex(pcln["pcln_base"]), "nfunc": pcln["nfunc"]}
+        entry["pclntab"] = {
+            "offset": hex(pcln["pcln_base"]),
+            "nfunc": pcln["nfunc"],
+            "text_base": hex(text_base),
+        }
         report["messages"].append(
-            "go elf @%s: .text@%s pclntab@%s nfunc=%d"
-            % (entry["elf_base"], hex(text_off), hex(pcln["pcln_base"]), pcln["nfunc"]))
+            "go elf @%s: .text@%s rt_text@%s pclntab@%s nfunc=%d"
+            % (entry["elf_base"], hex(text_off), hex(text_base), hex(pcln["pcln_base"]), pcln["nfunc"]))
 
         # Sanity: pclntab parser must resolve a known runtime symbol.
         if scan.find_function(data, pcln, sig.KNOWN_FUNC) is None:
@@ -88,11 +215,14 @@ def run(target_path, verify=False, dry_run=False, allow_missing=False, log=print
             continue
 
         entry["functions"] = {}
-        for fname, old_imm, new_imm in sig.TARGETS:
+
+        # 1. Syscall-number retargets (MOVZ X<reg>, #old -> #new)
+        for fname, reg, old_imm, new_imm, req_primary in sig.TARGETS:
             found = scan.find_function(data, pcln, fname)
             if found is None:
                 entry["functions"][fname] = {"present": False}
-                if base == 0 or fname == "syscall.faccessat2":
+                must_exist = (base == 0 and req_primary) or fname == "syscall.faccessat2"
+                if must_exist:
                     msg = "missing %s in %s" % (fname, entry["elf_base"])
                     if allow_missing:
                         entry["functions"][fname]["state"] = "missing-allowed"
@@ -111,7 +241,7 @@ def run(target_path, verify=False, dry_run=False, allow_missing=False, log=print
                 report["messages"].append("ERROR: %s has no resolvable size" % fname)
                 ok = False
                 continue
-            start = text_off + entry_off
+            start = text_base + entry_off
             end = start + size
             if end > len(data):
                 entry["functions"][fname] = {"present": True, "error": "body out of file"}
@@ -119,7 +249,7 @@ def run(target_path, verify=False, dry_run=False, allow_missing=False, log=print
                 ok = False
                 continue
             body = bytes(data[start:end])
-            status, index, c_old, c_new = scan._patch_body(body, old_imm, new_imm)
+            status, index, c_old, c_new = scan._patch_body(body, old_imm, new_imm, reg=reg)
             info = {
                 "present": True,
                 "entry": hex(start),
@@ -135,7 +265,7 @@ def run(target_path, verify=False, dry_run=False, allow_missing=False, log=print
                     "elf_%s" % entry["elf_base"], {})[fname] = hex(file_off)
                 to_patch += 1
                 if not verify and not dry_run:
-                    data[file_off:file_off + 4] = scan.movz_x0(new_imm)
+                    data[file_off:file_off + 4] = scan.movz_reg(reg, new_imm)
                     changed += 1
                 entry["functions"][fname] = info
                 report["messages"].append(
@@ -146,6 +276,72 @@ def run(target_path, verify=False, dry_run=False, allow_missing=False, log=print
             elif status == "already":
                 entry["functions"][fname] = info
                 report["messages"].append("%s: already patched (%d)" % (fname, new_imm))
+            else:
+                entry["functions"][fname] = info
+                report["messages"].append(
+                    "ERROR: %s ambiguous/empty (old=%d new=%d)" % (fname, c_old, c_new))
+                ok = False
+
+        # 2. ENOSYS fallback stubs (pidfd_open 434, copy_file_range 285)
+        for fname, kind, syscall_imm, req_primary in sig.ENOSYS_TARGETS:
+            found = scan.find_function(data, pcln, fname)
+            if found is None:
+                entry["functions"][fname] = {"present": False}
+                if base == 0 and req_primary:
+                    msg = "missing %s in %s" % (fname, entry["elf_base"])
+                    if allow_missing:
+                        entry["functions"][fname]["state"] = "missing-allowed"
+                        report["messages"].append("SKIP: " + msg)
+                    else:
+                        entry["functions"][fname]["state"] = "missing"
+                        report["messages"].append("ERROR: " + msg)
+                        ok = False
+                else:
+                    entry["functions"][fname]["state"] = "absent"
+                continue
+
+            entry_off, size = found
+            if size <= 0:
+                entry["functions"][fname] = {"present": True, "error": "no size"}
+                report["messages"].append("ERROR: %s has no resolvable size" % fname)
+                ok = False
+                continue
+            start = text_base + entry_off
+            end = start + size
+            if end > len(data):
+                entry["functions"][fname] = {"present": True, "error": "body out of file"}
+                report["messages"].append("ERROR: %s body out of file" % fname)
+                ok = False
+                continue
+            body = bytes(data[start:end])
+            status, edits, c_old, c_new = _analyze_enosys_body(body, kind, syscall_imm)
+            info = {
+                "present": True,
+                "entry": hex(start),
+                "size": size,
+                "old_count": c_old,
+                "new_count": c_new,
+                "state": status,
+            }
+            if status == "patch":
+                offs = [hex(start + rel) for rel, _ in edits]
+                info["patch_offsets"] = offs
+                report["offsets"].setdefault(
+                    "elf_%s" % entry["elf_base"], {})[fname] = offs[0] if len(offs) == 1 else offs
+                to_patch += 1
+                if not verify and not dry_run:
+                    for rel, repl in edits:
+                        data[start + rel:start + rel + len(repl)] = repl
+                    changed += 1
+                entry["functions"][fname] = info
+                report["messages"].append(
+                    "%s @%s: %s syscall %d -> ENOSYS(%d)" % (
+                        fname, ",".join(offs),
+                        "patched" if (changed and not verify and not dry_run) else "would patch",
+                        syscall_imm, sig.ENOSYS))
+            elif status == "already":
+                entry["functions"][fname] = info
+                report["messages"].append("%s: already patched (ENOSYS)" % fname)
             else:
                 entry["functions"][fname] = info
                 report["messages"].append(
@@ -163,7 +359,6 @@ def run(target_path, verify=False, dry_run=False, allow_missing=False, log=print
         return False, report
 
     if verify:
-        # ensure every patch target is in the patched state
         v_ok = True
         for entry in report["elves"]:
             if entry.get("kind") != "go":
@@ -171,9 +366,6 @@ def run(target_path, verify=False, dry_run=False, allow_missing=False, log=print
             for fname, info in entry.get("functions", {}).items():
                 if not info.get("present"):
                     continue
-                exp_old, exp_new = (
-                    (sig.FACCESSAT2, sig.FACCESSAT) if fname == "syscall.faccessat2"
-                    else (sig.FCHMODAT2, sig.FCHMODAT))
                 if info["old_count"] != 0 or info["new_count"] < 1:
                     v_ok = False
         report["state"] = "verified" if v_ok else "mismatch"

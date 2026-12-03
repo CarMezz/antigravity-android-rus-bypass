@@ -2,11 +2,76 @@
 
 import struct
 
+from . import elf as _elf
+
 PCLN_MAGICS = (b"\xf1\xff\xff\xff", b"\xf2\xff\xff\xff", b"\xf0\xff\xff\xff")
+R_AARCH64_RELATIVE = 1027
+NOP_INSN = struct.pack("<I", 0xD503201F)
+
+
+def movz_reg(reg, imm):
+    return struct.pack("<I", 0xD2800000 | ((imm & 0xFFFF) << 5) | (reg & 31))
+
+
+def movn_reg(reg, imm):
+    return struct.pack("<I", 0x92800000 | ((imm & 0xFFFF) << 5) | (reg & 31))
 
 
 def movz_x0(imm):
-    return struct.pack("<I", 0xD2800000 | (imm << 5) | 0)
+    return movz_reg(0, imm)
+
+
+def resolve_text_base(data, base, text_off, pcln):
+    """Resolve the exact file offset of Go's `runtime.text` (`pclntab.textStart`).
+
+    In Go PIE (`ET_DYN`) binaries linked with CRT stubs before Go code,
+    `pclntab.textStart` is 0 on disk and relocated via `.rela.dyn` inside
+    `runtime.moduledata`, shifting Go function entry offsets from `.text`
+    (e.g. +0xc0). Resolving `runtime.text` dynamically keeps every pclntab
+    lookup exact across static and PIE binaries with zero hardcoded deltas.
+    """
+    secs = _elf.parse_sections(data, base)
+    if ".text" not in secs:
+        return text_off
+    text_va, text_fo, text_sz = secs[".text"]
+    pcln_base = pcln["pcln_base"]
+
+    # 1. Direct non-zero textStart in pclntab header (+24)
+    if pcln_base + 32 <= len(data):
+        text_start = struct.unpack_from("<Q", data, pcln_base + 24)[0]
+        if text_va <= text_start < text_va + text_sz:
+            return text_fo + (text_start - text_va)
+
+    # 2. PIE relocation in .rela.dyn (moduledata.pcHeader -> moduledata.text)
+    if ".rela.dyn" in secs:
+        pcln_va = None
+        for _sname, (sva, sfo, ssz) in secs.items():
+            if sva and sfo <= pcln_base < sfo + ssz:
+                pcln_va = sva + (pcln_base - sfo)
+                break
+        if pcln_va is not None:
+            _rva, rfo, rsz = secs[".rela.dyn"]
+            mod_off = None
+            for pos in range(rfo, rfo + rsz, 24):
+                r_offset, r_info, r_addend = struct.unpack_from("<QQq", data, pos)
+                if (r_info & 0xFFFFFFFF) == R_AARCH64_RELATIVE and r_addend == pcln_va:
+                    mod_off = r_offset
+                    break
+            if mod_off is not None:
+                best = None
+                for pos in range(rfo, rfo + rsz, 24):
+                    r_offset, r_info, r_addend = struct.unpack_from("<QQq", data, pos)
+                    if (
+                        (r_info & 0xFFFFFFFF) == R_AARCH64_RELATIVE
+                        and mod_off < r_offset <= mod_off + 0x100
+                        and text_va <= r_addend < text_va + text_sz
+                    ):
+                        if best is None or r_offset < best[0]:
+                            best = (r_offset, r_addend)
+                if best is not None:
+                    return text_fo + (best[1] - text_va)
+
+    return text_off
 
 
 def find_pclntab(data, base, region_end):
@@ -71,11 +136,11 @@ def find_function(data, pcln, name):
     return None
 
 
-def _patch_body(body, old_imm, new_imm):
+def _patch_body(body, old_imm, new_imm, reg=0):
     """Return (status, index, count_old, count_new). status in
     patch/already/ambiguous/empty."""
-    old = movz_x0(old_imm)
-    new = movz_x0(new_imm)
+    old = movz_reg(reg, old_imm)
+    new = movz_reg(reg, new_imm)
     c_old = body.count(old)
     c_new = body.count(new)
     if c_old == 1 and c_new == 0:

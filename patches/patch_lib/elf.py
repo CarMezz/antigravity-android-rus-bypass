@@ -42,8 +42,8 @@ def find_elf_headers(data):
     return bases
 
 
-def parse_text_section(data, base):
-    """Return (file_offset, size) of `.text` for the ELF at `base`, else None."""
+def parse_sections(data, base):
+    """Return dict {name: (sh_addr, file_offset, sh_size)} for ELF at `base`."""
     e_shoff = struct.unpack_from("<Q", data, base + 40)[0]
     e_shentsize = struct.unpack_from("<H", data, base + 58)[0]
     e_shnum = struct.unpack_from("<H", data, base + 60)[0]
@@ -55,13 +55,23 @@ def parse_text_section(data, base):
     sh = data[sh_at(e_shstrndx):sh_at(e_shstrndx + 1)]
     shstr_off, shstr_size = struct.unpack_from("<QQ", sh, 24)
     shstr = data[base + shstr_off:base + shstr_off + shstr_size]
+    out = {}
     for i in range(e_shnum):
         s = data[sh_at(i):sh_at(i + 1)]
         sh_name = struct.unpack_from("<I", s, 0)[0]
-        sh_offset, sh_size = struct.unpack_from("<QQ", s, 24)
+        sh_addr, sh_offset, sh_size = struct.unpack_from("<QQQ", s, 16)
         end = shstr.find(b"\x00", sh_name)
         if end == -1:
             continue
-        if shstr[sh_name:end] == b".text":
-            return base + sh_offset, sh_size
+        name = shstr[sh_name:end].decode("latin1", "ignore")
+        out[name] = (sh_addr, base + sh_offset, sh_size)
+    return out
+
+
+def parse_text_section(data, base):
+    """Return (file_offset, size) of `.text` for the ELF at `base`, else None."""
+    secs = parse_sections(data, base)
+    if ".text" in secs:
+        _va, foff, sz = secs[".text"]
+        return foff, sz
     return None
