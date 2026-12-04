@@ -26,12 +26,17 @@ REPL_MGR = b"\x23\x00\x80\x52\x03\x20\x00\x39"  # mov w3,#1 ; strb w3,[x0,#8]
 # --- Voice relay & allowed gates ------------------------------------------
 _VOICE_RET_TAIL = rb"\xe0\x03\x40\xb2\xfd\x83\x5f\xf8\xfe\x07\x43\xf8\xc0\x03\x5f\xd6"
 SIG_VOICE_RELAY = re.compile(rb"\xe4\x00\x00\xb4\x84\x04\x40\x39\xa4\x00\x00\x36" + _VOICE_RET_TAIL, re.S)
-PATCHED_VOICE_RELAY = re.compile(rb"(?<!\xe3\x2b\x00\xf9)(\x1f\x20\x03\xd5){3}" + _VOICE_RET_TAIL, re.S)
+PATCHED_VOICE_RELAY = re.compile(rb"(?<!\xe3[\x2b\x33]\x00\xf9)(\x1f\x20\x03\xd5){3}" + _VOICE_RET_TAIL, re.S)
 REPL_VOICE_RELAY = b"\x1f\x20\x03\xd5" * 3
 
-SIG_VOICE_ALLOWED = re.compile(rb"\xe3\x2b\x00\xf9\x64\x00\x00\xb4\x05[\x60\x6c\x80\x84\x9c\xa8\xac]\x42\xf9\xa5\x00\x00\xb5" + _VOICE_RET_TAIL, re.S)
-PATCHED_VOICE_ALLOWED = re.compile(rb"\xe3\x2b\x00\xf9(\x1f\x20\x03\xd5){3}" + _VOICE_RET_TAIL, re.S)
-REPL_VOICE_ALLOWED = b"\xe3\x2b\x00\xf9" + (b"\x1f\x20\x03\xd5" * 3)
+_VOICE_ALLOWED_PRE = rb"(?<=\xe3[\x2b\x33]\x00\xf9)"
+_VOICE_ALLOWED_TAIL = rb"\xe0\x03\x40\xb2\xfd\x83\x5f\xf8\xfe\x07[\x43\x44]\xf8\xc0\x03\x5f\xd6"
+SIG_VOICE_ALLOWED = re.compile(
+    _VOICE_ALLOWED_PRE + rb"\x64\x00\x00\xb4\x05[\x60\x6c\x80\x84\x9c\xa8\xac\xd8]\x42\xf9\xa5\x00\x00\xb5" + _VOICE_ALLOWED_TAIL,
+    re.S,
+)
+PATCHED_VOICE_ALLOWED = re.compile(_VOICE_ALLOWED_PRE + rb"(\x1f\x20\x03\xd5){3}" + _VOICE_ALLOWED_TAIL, re.S)
+REPL_VOICE_ALLOWED = b"\x1f\x20\x03\xd5" * 3
 
 # --- Voice instructions ResolveRequestAgentConfig -------------------------
 # Site 1 (12 bytes):
