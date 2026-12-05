@@ -26,12 +26,14 @@ src/core/fetch-rewrite.js
 src/core/ws-resume.js
 src/core/updater-bridge.js
 src/core/backup-bridge.js
+src/core/toolbar-prefs-bridge.js
 src/core/public-api.js
 
 bundle iife patches/web_optimizations.js
 src/patches/web_optimizations/taps.js
 src/patches/web_optimizations/viewport.js
 src/patches/web_optimizations/gpu.js
+src/patches/web_optimizations/toolbar-prefs.js
 src/patches/web_optimizations/public-api.js
 
 bundle iife patches/touch_model_menu.js

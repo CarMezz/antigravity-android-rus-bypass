@@ -137,6 +137,8 @@ def patch_main(file_path):
         and "agy-application-settings-anchor" in content
         and "F.createElement(rNd,null),\nr!==void 0" in content
         and 'userAgent.toLowerCase().includes("android")?!1:Cu()' in content
+        and 'case "Automations":return F.createElement(f3d,null);' in content
+        and 'F.createElement("div",{style:{display:b==="Automations"?"block":"none",paddingRight:"2.5rem"}},F.createElement(f3d,null))' in content
     ):
         print("[web-patch-2.38.0] main.js already patched (v2.38.0 Android UI + Application Tab + Smart Marketplace V3 + RootEB)")
         return True
@@ -297,13 +299,13 @@ def patch_main(file_path):
     content = must_replace(
         content,
         'case "Customizations":return F.createElement(oqc,null);',
-        'case "Customizations":return F.createElement(oqc,null);case "Automations":return F.createElement(E2d,{automationPage:!0});',
+        'case "Customizations":return F.createElement(oqc,null);case "Automations":return F.createElement(f3d,null);',
         "mobile_automations_screen",
     )
     content = must_replace(
         content,
         'F.createElement("div",{style:{display:b==="Customizations"?"block":"none"}},F.createElement(oqc,null))',
-        'F.createElement("div",{style:{display:b==="Customizations"?"block":"none"}},F.createElement(oqc,null)),F.createElement("div",{style:{display:b==="Automations"?"block":"none"}},F.createElement(E2d,{automationPage:!0}))',
+        'F.createElement("div",{style:{display:b==="Customizations"?"block":"none"}},F.createElement(oqc,null)),F.createElement("div",{style:{display:b==="Automations"?"block":"none",paddingRight:"2.5rem"}},F.createElement(f3d,null))',
         "desktop_settings_automations_screen",
     )
     content = must_replace(

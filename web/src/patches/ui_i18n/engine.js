@@ -313,8 +313,14 @@ function applyLangDocumentStyles() {
     }
     if (styleEl) {
       styleEl.textContent = [
-        'html[data-agy-lang="ar"] body {',
+        'html[data-agy-lang="ar"] body:not([data-agy-font]) {',
         '  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Arabic", Tahoma, Arial, sans-serif;',
+        '}',
+        'html[data-agy-lang="ar"] body[data-agy-font="google-sans"] {',
+        '  --font-sans: "Google Sans Flex", "Google Sans", "Noto Sans Arabic", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Tahoma, Arial, sans-serif;',
+        '}',
+        'html[data-agy-lang="ar"] body[data-agy-font="inter"] {',
+        '  --font-sans: "Inter", "Noto Sans Arabic", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Tahoma, Arial, sans-serif;',
         '}',
         'html[data-agy-lang="ar"] h1, html[data-agy-lang="ar"] h2, html[data-agy-lang="ar"] h3, html[data-agy-lang="ar"] h4 {',
         '  line-height: 1.5 !important;',
@@ -345,10 +351,20 @@ function applyLangDocumentStyles() {
       document.head.appendChild(styleEl);
     }
     if (styleEl) {
-      var cjkFont = currentLang === 'zh-tw'
-        ? '-apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans CJK TC", "Microsoft JhengHei", "Segoe UI", Roboto, sans-serif'
-        : '-apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif';
-      styleEl.textContent = 'html[data-agy-lang="' + currentLang + '"] body { font-family: ' + cjkFont + '; }';
+      var cjkFallback = currentLang === 'zh-tw'
+        ? '"PingFang TC", "Noto Sans CJK TC", "Microsoft JhengHei"'
+        : '"PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei"';
+      styleEl.textContent = [
+        'html[data-agy-lang="' + currentLang + '"] body:not([data-agy-font]) {',
+        '  font-family: -apple-system, BlinkMacSystemFont, ' + cjkFallback + ', "Segoe UI", Roboto, sans-serif;',
+        '}',
+        'html[data-agy-lang="' + currentLang + '"] body[data-agy-font="google-sans"] {',
+        '  --font-sans: "Google Sans Flex", "Google Sans", ' + cjkFallback + ', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;',
+        '}',
+        'html[data-agy-lang="' + currentLang + '"] body[data-agy-font="inter"] {',
+        '  --font-sans: "Inter", ' + cjkFallback + ', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;',
+        '}'
+      ].join('\n');
     }
   } else if (styleEl && styleEl.parentNode) {
     styleEl.parentNode.removeChild(styleEl);
