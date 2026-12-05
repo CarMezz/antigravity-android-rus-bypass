@@ -1,12 +1,12 @@
 {
   "core": {
     "path": "build/staging/language_server",
-    "sha256_final": "5a0d76b80bbbbe38b81b97d2da0b633a1144cd5227d1c44a688aea8d7d092993",
+    "sha256_final": "af415b081f03d92bcde8dbd362860da0a69e008b5aa2d8372a8da042fc12b630",
     "sha256_initial": "646e2fd676d9e5d14e4df0491b0e612cb896bde5f7d7a5b3d5163167f2f7e4ba",
     "size": 227562472,
     "version": "go1.28-20261102-RC01 cl/1012564305 +298f53e483 X:fieldtrack,boringcrypto,nogolistexportnewformat"
   },
-  "generated_at": "2026-12-04T01:53:35Z",
+  "generated_at": "2026-12-05T04:15:30Z",
   "groups": [
     {
       "changed": 6,
@@ -193,24 +193,44 @@
       "state": "patched"
     },
     {
-      "changed": 1,
-      "description": "Preserve LD_PRELOAD SIGILL handler by skipping Go rt_sigaction for SIGILL (4).",
+      "changed": 3,
+      "description": "Preserve LD_PRELOAD SIGILL handler: skip Go rt_sigaction(SIGILL) and keep SIGILL unmasked in runtime.setsig and runtime.rtsigprocmask.",
       "expected_counts": {
-        "raw": 1
+        "rt_sigaction": 1,
+        "rtsigprocmask": 1,
+        "setsig_mask": 1
       },
       "file": "sigill",
       "group": "sigill",
       "id": "sigill",
       "messages": [],
       "observed_counts": {
-        "raw": 1,
-        "replacement": 0
+        "rt_sigaction": {
+          "raw": 1,
+          "replacement": 0
+        },
+        "rtsigprocmask": {
+          "raw": 1,
+          "replacement": 0
+        },
+        "setsig_mask": {
+          "raw": 1,
+          "replacement": 0
+        }
       },
       "offsets": {
         "raw": [
           "0x5c82440"
         ],
-        "replacement": []
+        "replacement": [],
+        "rtsigprocmask_raw": [
+          "0x5c82410"
+        ],
+        "rtsigprocmask_replacement": [],
+        "setsig_raw": [
+          "0x5c3b090"
+        ],
+        "setsig_replacement": []
       },
       "state": "patched"
     },

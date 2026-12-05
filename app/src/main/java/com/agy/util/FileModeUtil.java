@@ -16,7 +16,22 @@ public final class FileModeUtil {
     private FileModeUtil() {
     }
 
-    /** RuntimeManager semantics: readable + executable, no chmod syscall. */
+    /** Enforce read-only (0444) permissions (required by Android 14+ ART for .dex/.jar files). */
+    public static void setReadOnly(File file) {
+        if (file == null || !file.exists()) {
+            return;
+        }
+        try {
+            Os.chmod(file.getAbsolutePath(), 0444);
+        } catch (ErrnoException ignored) {
+            ChmodRunner.rawChmod(file, "444");
+        }
+        file.setWritable(false, false);
+        file.setExecutable(false, false);
+        file.setReadable(true, false);
+    }
+
+    /** RuntimeManager semantics: readable + executable (read-only 0444 for .dex/.jar/.apk). */
     public static void recursiveSetReadableExecutable(File dir) {
         File[] files = dir.listFiles();
         if (files == null) {
@@ -26,6 +41,11 @@ public final class FileModeUtil {
         for (File file : files) {
             if (file.isDirectory()) {
                 recursiveSetReadableExecutable(file);
+                continue;
+            }
+            String lower = file.getName().toLowerCase(java.util.Locale.ROOT);
+            if (lower.endsWith(".dex") || lower.endsWith(".jar") || lower.endsWith(".apk")) {
+                setReadOnly(file);
                 continue;
             }
             file.setReadable(true, false);

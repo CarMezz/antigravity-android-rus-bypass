@@ -109,16 +109,22 @@
       "mode": "patch",
       "file": "sigill",
       "module": "groups/sigill/module.py",
-      "description": "Preserve LD_PRELOAD SIGILL handler by skipping Go rt_sigaction for SIGILL (4).",
-      "precondition": "exactly 1 raw site in the primary Go binary.",
+      "description": "Preserve LD_PRELOAD SIGILL handler: skip Go rt_sigaction(SIGILL) and keep SIGILL unmasked in runtime.setsig and runtime.rtsigprocmask.",
+      "precondition": "exactly 1 raw/patched site each for runtime.rt_sigaction, runtime.setsig sa_mask, and runtime.rtsigprocmask in the primary Go binary.",
       "expected_counts": {
-        "raw": 1
+        "rt_sigaction": 1,
+        "setsig_mask": 1,
+        "rtsigprocmask": 1
       },
       "signatures": {
-        "target": "e0 07 40 f9 e1 0b 40 f9 e2 0f 40 f9 e3 13 40 f9 c8 10 80 d2 01 00 00 d4 e0 2b 00 b9 c0 03 5f d6",
-        "replacement": "e0 87 40 a9 e2 8f 41 a9 1f 10 00 f1 c8 10 80 d2 40 00 00 54 01 00 00 d4 ff 2b 00 b9 c0 03 5f d6"
+        "rt_sigaction_target": "e0 07 40 f9 e1 0b 40 f9 e2 0f 40 f9 e3 13 40 f9 c8 10 80 d2 01 00 00 d4 e0 2b 00 b9 c0 03 5f d6",
+        "rt_sigaction_replacement": "e0 87 40 a9 e2 8f 41 a9 1f 10 00 f1 c8 10 80 d2 40 00 00 54 01 00 00 d4 ff 2b 00 b9 c0 03 5f d6",
+        "setsig_target": "mov x3, #-1 ; str x3, [sp, #0x40] (03 00 80 92 e3 23 00 f9)",
+        "setsig_replacement": "mov x3, #-9 ; str x3, [sp, #0x40] (03 01 80 92 e3 23 00 f9)",
+        "rtsigprocmask_target": "runtime.rtsigprocmask raw 48-byte syscall wrapper",
+        "rtsigprocmask_replacement": "clear SIGILL bit (0x8) in [sp, #8] scratch copy on SIG_BLOCK / SIG_SETMASK"
       },
-      "verify": "raw count==0 and replacement count==1"
+      "verify": "rt_sigaction, setsig_mask, and rtsigprocmask each have raw==0 and replacement==1"
     },
     {
       "id": "failfast",
