@@ -235,6 +235,20 @@ function processElementAttrs(el) {
     return;
   }
 
+  if (!el.hasAttribute('dir')) {
+    var tn = el.tagName;
+    if (tn === 'TEXTAREA') {
+      if (!el.closest || !el.closest('.monaco-editor, .xterm, .cm-editor')) {
+        el.setAttribute('dir', 'auto');
+      }
+    } else if (tn === 'INPUT') {
+      var it = (el.getAttribute('type') || 'text').toLowerCase();
+      if ((it === 'text' || it === 'search') && (!el.closest || !el.closest('.monaco-editor, .xterm, .cm-editor'))) {
+        el.setAttribute('dir', 'auto');
+      }
+    }
+  }
+
   var saved = origAttrMap.get(el);
   for (var i = 0; i < TRANSLATED_ATTRS.length; i++) {
     var attr = TRANSLATED_ATTRS[i];
@@ -298,8 +312,34 @@ function translateSubtree(root) {
   }
 }
 
+function ensureComposerBidiStyles() {
+  if (typeof document === 'undefined' || !document.head) return;
+  var bidiEl = document.getElementById('agy-bidi-composer-style');
+  if (!bidiEl) {
+    bidiEl = document.createElement('style');
+    bidiEl.id = 'agy-bidi-composer-style';
+    bidiEl.textContent = [
+      '[data-lexical-editor="true"] p,',
+      '[data-lexical-editor="true"] li,',
+      '.agy-lexical-composer p,',
+      '.agy-lexical-composer li {',
+      '  unicode-bidi: isolate !important;',
+      '  text-align: start;',
+      '}',
+      '[data-lexical-editor="true"] [data-lexical-text],',
+      '[data-lexical-editor="true"] span:not([data-lexical-decorator="true"]),',
+      '[contenteditable="true"] [data-lexical-text],',
+      '[contenteditable="true"] span:not([data-lexical-decorator="true"]) {',
+      '  unicode-bidi: normal !important;',
+      '}'
+    ].join('\n');
+    document.head.appendChild(bidiEl);
+  }
+}
+
 function applyLangDocumentStyles() {
   if (typeof document === 'undefined' || !document.documentElement) return;
+  ensureComposerBidiStyles();
   var htmlLang = currentLang === 'zh-cn' ? 'zh-Hans' : (currentLang === 'zh-tw' ? 'zh-Hant' : currentLang);
   document.documentElement.setAttribute('lang', htmlLang);
   document.documentElement.setAttribute('data-agy-lang', currentLang);
@@ -327,11 +367,21 @@ function applyLangDocumentStyles() {
         '  padding-top: 2px;',
         '  unicode-bidi: plaintext;',
         '}',
-        'html[data-agy-lang="ar"] p, html[data-agy-lang="ar"] label, html[data-agy-lang="ar"] option,',
-        'html[data-agy-lang="ar"] span:not(.google-symbols):not(.material-symbols-outlined):not(.codicon),',
-        'html[data-agy-lang="ar"] div[class*="text-muted-foreground"],',
-        'html[data-agy-lang="ar"] div[class*="font-medium"] {',
+        'html[data-agy-lang="ar"] p:not([data-lexical-editor="true"] p):not([contenteditable="true"] p),',
+        'html[data-agy-lang="ar"] label,',
+        'html[data-agy-lang="ar"] option,',
+        'html[data-agy-lang="ar"] span:not(.google-symbols):not(.material-symbols-outlined):not(.codicon):not([data-lexical-text]):not([data-lexical-editor="true"] span):not([contenteditable="true"] span),',
+        'html[data-agy-lang="ar"] div[class*="text-muted-foreground"]:not([contenteditable="true"]),',
+        'html[data-agy-lang="ar"] div[class*="font-medium"]:not([contenteditable="true"]) {',
         '  unicode-bidi: plaintext;',
+        '}',
+        'html[data-agy-lang="ar"] [data-lexical-editor="true"],',
+        'html[data-agy-lang="ar"] [data-lexical-placeholder="true"] {',
+        '  direction: rtl;',
+        '  text-align: start;',
+        '}',
+        'html[data-agy-lang="ar"] [data-lexical-editor="true"] p:has(> br:only-child) {',
+        '  direction: rtl;',
         '}',
         'html[data-agy-lang="ar"] [class*="truncate"] {',
         '  line-height: 1.45 !important;',

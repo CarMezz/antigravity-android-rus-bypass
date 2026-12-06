@@ -122,6 +122,15 @@ def apply_android_sandbox_capability_patch(content):
     )
 
 
+def apply_lexical_composer_bidi_patch(content):
+    return must_replace(
+        content,
+        "[&_p]:[unicode-bidi:plaintext] [&_li]:[unicode-bidi:plaintext]",
+        "agy-lexical-composer",
+        "sKb_lexical_composer_bidi_isolate",
+    )
+
+
 def patch_main(file_path):
     if not os.path.isfile(file_path):
         print(f"[web-patch-2.38.0] file not found: {file_path}", file=sys.stderr)
@@ -140,6 +149,12 @@ def patch_main(file_path):
         and 'case "Automations":return F.createElement(f3d,null);' in content
         and 'F.createElement("div",{style:{display:b==="Automations"?"block":"none",paddingRight:"2.5rem"}},F.createElement(f3d,null))' in content
     ):
+        if "agy-lexical-composer" not in content:
+            content = apply_lexical_composer_bidi_patch(content)
+            with open(file_path, "w", encoding="utf-8", newline="\n") as f:
+                f.write(content)
+            print("[web-patch-2.38.0] Applied incremental Lexical RTL/BiDi composer patch to main.js")
+            return True
         print("[web-patch-2.38.0] main.js already patched (v2.38.0 Android UI + Application Tab + Smart Marketplace V3 + RootEB)")
         return True
 
@@ -498,6 +513,7 @@ def patch_main(file_path):
     content = must_replace(content, old_root_render, new_root_render, "root_error_boundary")
     content = apply_application_tab_patch(content)
     content = apply_android_sandbox_capability_patch(content)
+    content = apply_lexical_composer_bidi_patch(content)
 
     assert "Desktop Mode" not in content, "Desktop Mode must not be present in Android main.js"
 
