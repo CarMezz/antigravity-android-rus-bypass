@@ -8,13 +8,14 @@ if (window.__agUiI18n && window.__agUiI18n.__installed) {
 }
 
 var STORAGE_KEY = 'agy_ui_lang';
-var SUPPORTED_MODES = { auto: 1, en: 1, es: 1, ar: 1, 'zh-cn': 1, 'zh-tw': 1 };
+var SUPPORTED_MODES = { auto: 1, en: 1, es: 1, ru: 1, ar: 1, 'zh-cn': 1, 'zh-tw': 1 };
 
 function normalizeLangCode(raw) {
   if (!raw) return 'en';
   var s = String(raw).trim().toLowerCase().replace(/_/g, '-');
   if (s.indexOf('ar') === 0) return 'ar';
   if (s.indexOf('es') === 0) return 'es';
+  if (s.indexOf('ru') === 0) return 'ru';
   if (s.indexOf('zh') === 0) {
     if (s.indexOf('hant') !== -1 || s.indexOf('-tw') !== -1 || s.indexOf('-hk') !== -1 || s.indexOf('-mo') !== -1) {
       return 'zh-tw';
@@ -41,7 +42,7 @@ function detectSystemLang() {
   try {
     if (window.Android && typeof window.Android.getResolvedAppLanguage === 'function') {
       var nat = normalizeLangCode(window.Android.getResolvedAppLanguage());
-      if (nat === 'ar' || nat === 'es' || nat === 'zh-cn' || nat === 'zh-tw' || nat === 'en') {
+      if (nat === 'ar' || nat === 'es' || nat === 'ru' || nat === 'zh-cn' || nat === 'zh-tw' || nat === 'en') {
         return nat;
       }
     }

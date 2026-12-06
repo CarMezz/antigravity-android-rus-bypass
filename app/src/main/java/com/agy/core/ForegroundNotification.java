@@ -18,9 +18,9 @@ public final class ForegroundNotification {
 
     public static void start(Service service) {
         String chName = com.agy.i18n.AppLanguageManager.tr(
-                service, "Core", "Núcleo", "النواة", "核心引擎", "核心引擎");
+                service, "Core", "Núcleo", "النواة", "核心引擎", "核心引擎", "Ядро");
         String runningTxt = com.agy.i18n.AppLanguageManager.tr(
-                service, "Core running", "Núcleo en ejecución", "النواة قيد التشغيل", "核心引擎运行中", "核心引擎運作中");
+                service, "Core running", "Núcleo en ejecución", "النواة قيد التشغيل", "核心引擎运行中", "核心引擎運作中", "Ядро запущено");
         NotificationManager manager =
                 (NotificationManager) service.getSystemService(Service.NOTIFICATION_SERVICE);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && manager != null) {

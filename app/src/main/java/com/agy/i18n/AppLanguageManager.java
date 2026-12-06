@@ -8,7 +8,7 @@ import java.util.Locale;
 
 /**
  * Persists and resolves the user's UI language preference
- * ("auto", "en", "es", "ar", "zh-cn", "zh-tw")
+ * ("auto", "en", "es", "ru", "ar", "zh-cn", "zh-tw")
  * across both the Web UI and native Android overlays/notifications.
  */
 public final class AppLanguageManager {
@@ -24,9 +24,12 @@ public final class AppLanguageManager {
             return "auto";
         }
         String m = mode.trim().toLowerCase(Locale.US).replace('_', '-');
-        if ("en".equals(m) || "es".equals(m) || "ar".equals(m)
+        if ("en".equals(m) || "es".equals(m) || "ru".equals(m) || "ar".equals(m)
                 || "zh-cn".equals(m) || "zh-tw".equals(m) || "auto".equals(m)) {
             return m;
+        }
+        if (m.startsWith("ru")) {
+            return "ru";
         }
         if ("zh-hk".equals(m) || "zh-mo".equals(m) || m.contains("hant")) {
             return "zh-tw";
@@ -83,6 +86,9 @@ public final class AppLanguageManager {
                 if (lower.startsWith("es")) {
                     return "es";
                 }
+                if (lower.startsWith("ru")) {
+                    return "ru";
+                }
                 if (lower.startsWith("zh")) {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
                         String script = loc.getScript();
@@ -112,16 +118,24 @@ public final class AppLanguageManager {
     }
 
     public static String tr(Context context, String en, String es, String ar) {
-        return tr(context, en, es, ar, en, en);
+        return tr(context, en, es, ar, en, en, en);
     }
 
     public static String tr(Context context, String en, String es, String ar, String zhCn, String zhTw) {
+        return tr(context, en, es, ar, zhCn, zhTw, en);
+    }
+
+    public static String tr(Context context, String en, String es, String ar,
+                            String zhCn, String zhTw, String ru) {
         String lang = resolveLanguage(context);
         if ("ar".equals(lang)) {
             return ar;
         }
         if ("es".equals(lang)) {
             return es;
+        }
+        if ("ru".equals(lang)) {
+            return ru != null ? ru : en;
         }
         if ("zh-tw".equals(lang)) {
             return zhTw != null ? zhTw : en;
