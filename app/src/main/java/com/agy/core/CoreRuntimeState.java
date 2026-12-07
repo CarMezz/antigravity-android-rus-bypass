@@ -19,4 +19,11 @@ public final class CoreRuntimeState {
     public static volatile boolean restarting = false;
     /** Bumped on every successful ready; the UI reloads the app when it changes. */
     public static volatile int readyGeneration = 0;
+
+    /** Service & activity lifecycle state for smart WakeLock and idle shutdown. */
+    public static volatile boolean serviceRunning = false;
+    public static volatile boolean intentionalStop = false;
+    public static volatile boolean uiInForeground = false;
+    public static volatile boolean wakeLockHeld = false;
+    public static volatile long lastAgentActivityMs = 0L;
 }

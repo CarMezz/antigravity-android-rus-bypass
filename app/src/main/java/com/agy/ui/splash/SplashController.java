@@ -121,6 +121,7 @@ public final class SplashController {
 
     public void setVisible() {
         dismissed = false;
+        view.animate().cancel();
         view.setAlpha(1f);
         if (view.getVisibility() != View.VISIBLE) {
             view.setVisibility(View.VISIBLE);

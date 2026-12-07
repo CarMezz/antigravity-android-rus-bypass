@@ -20,7 +20,19 @@ var lastStreamRecycleAt = 0;
 var lastHiddenAt = 0;
 var lastBlurredAt = 0;
 var lastLiveCascadeActivityAt = 0;
+var lastNativeActivityReportAt = 0;
 var summaryWatchdogTimer = null;
+
+function notifyNativeAgentActivity() {
+  var now = Date.now();
+  if (now - lastNativeActivityReportAt < 10000) return;
+  lastNativeActivityReportAt = now;
+  try {
+    if (global.Android && typeof global.Android.reportAgentActivity === 'function') {
+      global.Android.reportAgentActivity();
+    }
+  } catch (e) {}
+}
 
 var streamResumeStats = {
   activeStreams: 0,
@@ -56,6 +68,7 @@ function isCascadeMutationUrl(url) {
 
 function scheduleStaleSummaryCheck() {
   lastLiveCascadeActivityAt = Date.now();
+  notifyNativeAgentActivity();
   if (summaryWatchdogTimer) return;
   summaryWatchdogTimer = setTimeout(function () {
     summaryWatchdogTimer = null;

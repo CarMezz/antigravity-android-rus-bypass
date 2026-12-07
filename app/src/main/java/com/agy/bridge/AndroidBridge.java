@@ -391,4 +391,43 @@ public final class AndroidBridge {
         if (!isAuthorized(authToken)) return false;
         return com.agy.i18n.AppLanguageManager.setMode(appContext, mode);
     }
+
+    @JavascriptInterface
+    public String getPowerSettingsJson() {
+        try {
+            org.json.JSONObject o = new org.json.JSONObject();
+            o.put("keepAwakeAlways", com.agy.core.PowerPrefs.isKeepAwakeAlways(appContext));
+            o.put("stopOnSwipe", com.agy.core.PowerPrefs.isStopOnSwipe(appContext));
+            o.put("idleTimeoutMinutes", com.agy.core.PowerPrefs.getIdleTimeoutMinutes(appContext));
+            o.put("wakeLockHeld", com.agy.core.CoreRuntimeState.wakeLockHeld);
+            o.put("serviceRunning", com.agy.core.CoreRuntimeState.serviceRunning);
+            return o.toString();
+        } catch (Throwable t) {
+            return "{\"keepAwakeAlways\":false,\"stopOnSwipe\":false,\"idleTimeoutMinutes\":15}";
+        }
+    }
+
+    @JavascriptInterface
+    public boolean setPowerSettingsAuth(String authToken, boolean keepAwakeAlways,
+                                        boolean stopOnSwipe, int idleTimeoutMinutes) {
+        if (!isAuthorized(authToken)) return false;
+        com.agy.core.PowerPrefs.save(appContext, keepAwakeAlways, stopOnSwipe, idleTimeoutMinutes);
+        com.agy.core.CoreServerService.notifyPowerStateChanged();
+        return true;
+    }
+
+    @JavascriptInterface
+    public void stopCoreAndExitAuth(String authToken) {
+        if (!isAuthorized(authToken)) return;
+        com.agy.core.CoreServerService.requestStopAndExit(appContext);
+    }
+
+    @JavascriptInterface
+    public void reportAgentActivityAuth(String authToken) {
+        if (!isAuthorized(authToken)) return;
+        com.agy.core.CoreRuntimeState.lastAgentActivityMs = System.currentTimeMillis();
+        if (!com.agy.core.CoreRuntimeState.wakeLockHeld) {
+            com.agy.core.CoreServerService.notifyPowerStateChanged();
+        }
+    }
 }

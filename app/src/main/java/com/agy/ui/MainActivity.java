@@ -150,6 +150,7 @@ public class MainActivity extends Activity
         androidBridge.setActivity(this);
         webViewHost = new WebViewHost(this, themeManager, oauthManager, androidBridge, this);
         webViewHost.setListener(this);
+        com.agy.ui.webview.WebViewLifecycle.resumeTimers(webViewHost.getWebView());
         com.agy.update.AppUpdateManager.getInstance(this).attachWebView(webViewHost.getWebView());
         com.agy.backup.BackupManager.getInstance(this).attachWebView(webViewHost.getWebView());
 
@@ -167,6 +168,7 @@ public class MainActivity extends Activity
         splash.installExitAnimation(this);
 
         splashDeadline = System.currentTimeMillis() + SPLASH_TIMEOUT_MS;
+        CoreRuntimeState.uiInForeground = true;
         notificationPermissionSynced = Build.VERSION.SDK_INT < 33
                 || checkSelfPermission("android.permission.POST_NOTIFICATIONS")
                 == PackageManager.PERMISSION_GRANTED;
@@ -300,10 +302,37 @@ public class MainActivity extends Activity
         }
     }
 
+    /**
+     * Called when CoreServerService stops cleanly while the activity remains
+     * alive in the background (e.g. idle auto-stop). Parks the WebView on
+     * about:blank so main.js stops WebSocket reconnect polling until resumed.
+     */
+    public void onCoreStoppedCleanly() {
+        handler.post(() -> {
+            if (isFinishing() || isDestroyed()) {
+                return;
+            }
+            appLoaded = false;
+            loadedGeneration = -1;
+            WebView wv = getWebView();
+            if (wv != null) {
+                try {
+                    wv.stopLoading();
+                    wv.loadUrl("about:blank");
+                    wv.onPause();
+                    wv.pauseTimers();
+                } catch (Throwable ignored) {
+                }
+            }
+        });
+    }
+
     @Override
     protected void onDestroy() {
         if (activeActivity == this) {
             activeActivity = null;
+            CoreRuntimeState.uiInForeground = false;
+            com.agy.core.CoreServerService.notifyPowerStateChanged();
         }
         if (pendingWebPermissionRequest != null) {
             try {
@@ -320,7 +349,28 @@ public class MainActivity extends Activity
         com.agy.update.AppUpdateManager.getInstance(this).detachWebView(wv);
         com.agy.backup.BackupManager.getInstance(this).detachWebView(wv);
         AppLifecycle.destroy(handler);
+        destroyWebViewQuietly(wv);
+        if (splash != null) {
+            destroyWebViewQuietly(splash.view());
+        }
         super.onDestroy();
+    }
+
+    private void destroyWebViewQuietly(WebView wv) {
+        if (wv == null) {
+            return;
+        }
+        try {
+            wv.stopLoading();
+            wv.loadUrl("about:blank");
+            wv.onPause();
+            if (rootLayout != null) {
+                rootLayout.removeView(wv);
+            }
+            wv.removeAllViews();
+            wv.destroy();
+        } catch (Throwable ignored) {
+        }
     }
 
     @Override
@@ -353,6 +403,8 @@ public class MainActivity extends Activity
     @Override
     protected void onStop() {
         super.onStop();
+        CoreRuntimeState.uiInForeground = false;
+        com.agy.core.CoreServerService.notifyPowerStateChanged();
         handler.removeCallbacks(pollServer);
         com.agy.theme.LauncherIconSwitcher.onAppBackgrounded(this);
         if (webViewHost != null) {
@@ -364,6 +416,18 @@ public class MainActivity extends Activity
     protected void onResume() {
         super.onResume();
         activeActivity = this;
+        CoreRuntimeState.uiInForeground = true;
+        if (!CoreRuntimeState.serviceRunning) {
+            Log.i(TAG, "onResume: CoreServerService is stopped; restarting core cleanly");
+            appLoaded = false;
+            loadedGeneration = -1;
+            splash.clearFatal();
+            splash.showLoading();
+            splashDeadline = System.currentTimeMillis() + SPLASH_TIMEOUT_MS;
+            startCoreService();
+        } else {
+            com.agy.core.CoreServerService.notifyPowerStateChanged();
+        }
         handler.removeCallbacks(pollServer);
         handler.post(pollServer);
         if (webViewHost != null) {

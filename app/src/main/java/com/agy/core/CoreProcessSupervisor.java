@@ -172,7 +172,9 @@ public final class CoreProcessSupervisor {
                 openUrlWatcher.handleStreamLine(line);
             }
         } catch (Exception e) {
-            Log.w(TAG, "log stream ended", e);
+            if (!stopping) {
+                Log.w(TAG, "log stream ended", e);
+            }
         }
     }
 
