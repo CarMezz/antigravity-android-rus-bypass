@@ -1,0 +1,86 @@
+name: Build RU Bypass APK
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout fork
+        uses: actions/checkout@v4
+
+      - name: Install host tools and ARM64 emulation
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y qemu-user-static zip unzip file
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Prepare Android SDK tools and core binary
+        run: |
+          set -euo pipefail
+          mkdir -p ~/.android tools
+
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          BT_DIR=""
+          for d in $(find "$SDK/build-tools" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | sort -Vr); do
+            if [ -x "$d/aapt" ] && [ -x "$d/zipalign" ] && [ -x "$d/apksigner" ] && [ -f "$d/lib/d8.jar" ]; then
+              BT_DIR="$d"
+              break
+            fi
+          done
+          if [ -z "$BT_DIR" ]; then
+            (yes || true) | "$SDK/cmdline-tools/latest/bin/sdkmanager" "build-tools;34.0.0" "platforms;android-34" >/dev/null || true
+            BT_DIR="$SDK/build-tools/34.0.0"
+          fi
+          echo "$BT_DIR" >> "$GITHUB_PATH"
+          echo "Using build-tools: $BT_DIR"
+
+          if [ ! -f tools/android.jar ]; then
+            AJAR="$(find "$SDK/platforms" -maxdepth 2 -name android.jar 2>/dev/null | sort -Vr | head -n1 || true)"
+            [ -n "$AJAR" ] && cp "$AJAR" tools/android.jar
+          fi
+          if [ ! -f tools/r8.jar ]; then
+            cp "$BT_DIR/lib/d8.jar" tools/r8.jar
+          fi
+          echo "ANDROID_JAR=$PWD/tools/android.jar" >> "$GITHUB_ENV"
+          echo "R8_JAR=$PWD/tools/r8.jar" >> "$GITHUB_ENV"
+
+          if [ ! -f core/language_server ]; then
+            TGZ="$(find . -maxdepth 3 -name 'language_server*.tar.gz' | head -n1 || true)"
+            if [ -n "$TGZ" ]; then
+              echo "Extracting $TGZ -> core/"
+              mkdir -p core
+              tar -xzf "$TGZ" -C core/
+              if [ ! -f core/language_server ]; then
+                FOUND="$(find core -type f -name '*language_server*' ! -name '*.tar.gz' | head -n1 || true)"
+                [ -n "$FOUND" ] && mv "$FOUND" core/language_server
+              fi
+              chmod +x core/language_server || true
+            fi
+          fi
+          ls -lh core/ tools/
+
+      - name: Apply RU Bypass
+        run: |
+          python3 setup_ru_bypass.py --default-bypass
+          python3 setup_ru_bypass.py --check
+
+      - name: Build APK
+        run: |
+          chmod +x build.sh
+          bash build.sh --region-bypass
+          ls -lh dist/
+
+      - name: Upload built APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: antigravity-ru-bypass-apk
+          path: dist/*.apk
+          if-no-files-found: error
+          retention-days: 14
