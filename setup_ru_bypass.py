@@ -269,10 +269,11 @@ public final class SmartDnsConnectProxy {
         running = true;
         log("Listening on 127.0.0.1:" + listenPort + " (mode=" + config.mode + ", vpn=" + isVpnActive() + ")");
 
-        Thread t = new Thread(() -> {
-            while (running) {
-                try {
-                    final Socket client = ss.accept();
+ final ServerSocket acceptSocket = ss;
+     Thread t = new Thread(() -> {
+         while (running) {
+             try {
+                 final Socket client = acceptSocket.accept();
                     client.setTcpNoDelay(true);
                     client.setKeepAlive(true);
                     ioPool.execute(() -> handleClient(client));
